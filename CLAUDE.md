@@ -32,4 +32,15 @@ README.md first.
 ## Checks before pushing
 
 `npm run typecheck && npm test && npm run test:e2e && npm run check:mobile && npm run check:secrets`
-(CI runs the same, then deploys to Pages.)
+(CI runs the same on pull requests into `main` and on pushes to it; only pushes to `main`
+deploy to Pages.)
+
+## Cloud sessions (from the phone)
+
+- Push a branch and open a pull request into `main`, unless told to push to `main`: CI runs every
+  check on the pull request, and merging it deploys.
+- Without a system Chromium (`/usr/bin/chromium`), run `npx playwright install chromium` before
+  `test:e2e` and `check:mobile`. If the download is blocked, say so and let CI run them on the
+  pull request.
+- The git-ignored local files are missing, so the real-data round trip skips and
+  `check:secrets` only checks tokens and the git email. Fixtures stay invented all the same.

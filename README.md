@@ -36,9 +36,10 @@ browser: `npx playwright install chromium`.
 ## Deploy
 
 Push to `main`. The workflow in `.github/workflows/deploy.yml` runs the checks above, builds,
-and deploys to GitHub Pages (repo Settings → Pages → Source: **GitHub Actions**). Installed apps
-switch to the new version the next time they start, or right away from the Reload button on
-Today or Settings. It never reloads during a workout.
+and deploys to GitHub Pages (repo Settings → Pages → Source: **GitHub Actions**). Pull requests
+into `main` run the same checks without deploying, so a change shows a green tick or a red cross
+before it is merged. Installed apps switch to the new version the next time they start, or right
+away from the Reload button on Today or Settings. It never reloads during a workout.
 
 ## Set up the phone
 

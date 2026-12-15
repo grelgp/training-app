@@ -1,13 +1,18 @@
 name: Test and deploy
 
+# Pull requests into main run every check but never deploy; pushes to main deploy once the
+# checks pass.
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
+# Deploys queue one after another; a newer push to a pull request cancels its older run.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -39,6 +44,8 @@ jobs:
       - run: npm run check:secrets
       - name: Is GitHub Pages on?
         id: pages
+        # Skipped for pull requests, which leaves the upload and the deploy job skipped too.
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
