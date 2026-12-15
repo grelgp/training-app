@@ -1,0 +1,35 @@
+{
+  "name": "training-app",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Offline-first training log PWA that syncs each session to a private GitHub repo",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test": "TZ=Europe/Paris vitest run",
+    "test:watch": "TZ=Europe/Paris vitest",
+    "test:e2e": "playwright test --project=log --project=pwa",
+    "check:mobile": "playwright test --project=mobile",
+    "check:pwa": "node scripts/lighthouse.mjs",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "icons": "sh scripts/make-icons.sh"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "idb": "^8.0.4",
+    "workbox-window": "^7.4.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.20.8",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}

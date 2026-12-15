@@ -1,0 +1,35 @@
+# Training tracker: notes for Claude
+
+Vite + TypeScript PWA (plain DOM, no framework) that logs workouts and syncs each session as a
+JSON file to the user's private `training-data` repo through the GitHub REST API. Read
+README.md first.
+
+## Layout
+
+- `src/core/`: pure logic, ported from the prototype: dates, formatting, coach.json parsing,
+  workout drafts, saving, progress, and `session.ts` (the exact file layout).
+- `src/data/`: `store.ts` (IndexedDB mirrored in memory: sessions, outbox, kv),
+  `github.ts` (REST client), `sync.ts` (push the outbox, then pull the tree and coach.json).
+- `src/ui/`: `views.ts` (screens as HTML strings), `nav.ts` (Android back),
+  `state.ts`; `src/main.ts` wires events and actions.
+- `tests/unit/` (Vitest), `tests/e2e/` (Playwright), `tests/support/fake-github.ts`
+  (in-memory GitHub with real sha rules), `tests/fixtures/` (invented data).
+- Git-ignored and local only: `BUILD_BRIEF.md`, `PLAN.md`, `reference/current-app.html`
+  (the prototype), `data-repo/` (the real seed data), `.private-markers`.
+
+## Rules
+
+- The session schema is in the `training-data` README. `serializeSession` must reproduce the
+  existing files byte for byte (a local-only test checks the real ones). Unknown fields
+  survive edits.
+- Never rename or move a session file: an edited date keeps the first path.
+- The token is never logged, never put in a URL, never committed. Only `Authorization` headers.
+- No personal data in this public repo: fixtures are invented. `npm run check:secrets` fails
+  on tokens, the git email, and text from `data-repo/`.
+- Wording follows the prototype. Tap targets are at least 44 × 44 px.
+- An app update never interrupts a workout: Reload is offered only on Today and Settings.
+
+## Checks before pushing
+
+`npm run typecheck && npm test && npm run test:e2e && npm run check:mobile && npm run check:secrets`
+(CI runs the same, then deploys to Pages.)

@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "sfixrun00001",
+  "kind": "run",
+  "tpl": "Run",
+  "date": "2026-12-10",
+  "min": 45,
+  "rpe": 4,
+  "notes": "Easy loop by the river.",
+  "run": { "type": "Easy", "km": 6.5, "sec": 2340, "hr": 142 },
+  "savedAt": "2026-12-10T07:30:00.000Z"
+}

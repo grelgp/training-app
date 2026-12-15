@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Training tracker</title>
+<meta name="description" content="Log gym, calisthenics, running and boxing sessions. Works offline and syncs to your own GitHub repo.">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#c93a1c" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#a32f19" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+<div id="note" class="note" role="status" hidden></div>
+<main id="main"><div class="band"><div class="wrap"><p>Training tracker</p><h1>Loading your week…</h1></div></div></main>
+<nav id="nav" aria-label="Sections">
+<button data-a="nav" data-v="today" class="on">Today</button>
+<button data-a="nav" data-v="log">History</button>
+<button data-a="nav" data-v="stats">Progress</button>
+<button data-a="nav" data-v="set">Settings</button>
+</nav>
+<div id="sheet" class="sheet" hidden><div id="sheet-b" class="sh-b" role="dialog" aria-modal="true"></div></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

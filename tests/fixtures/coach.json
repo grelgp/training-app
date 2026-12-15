@@ -1,0 +1,63 @@
+{
+  "v": 1,
+  "updated": "2026-12-14",
+  "msg": "Test week: squat day moved to Wednesday, so Thursday is easy.",
+  "targets": { "run": 2, "gym": 2, "cal": 1, "box": 3 },
+  "planDefault": [
+    [{ "t": "Gym A" }, { "t": "Boxing" }],
+    [{ "t": "Run", "r": "Intervals" }],
+    [{ "t": "Gym B" }, { "t": "Boxing" }],
+    [{ "t": "Run", "r": "Easy" }, { "t": "Cal push" }],
+    [{ "t": "Boxing" }],
+    [{ "t": "Run", "r": "Tempo" }],
+    []
+  ],
+  "plan": {
+    "2026-12-14": [
+      [{ "t": "Run", "r": "Easy" }],
+      [{ "t": "Gym A" }],
+      [{ "t": "Gym B" }, { "t": "Boxing" }, { "t": "Run", "r": "Easy" }],
+      [{ "t": "Cal push" }],
+      [{ "t": "Mystery" }, { "t": "Run", "r": "Sprint" }, { "t": "Boxing" }],
+      [],
+      [{ "t": "Run", "r": "5 km test" }]
+    ]
+  },
+  "templates": {
+    "Gym A": { "kind": "gym", "sub": "Upper body, test", "ex": [
+      ["Bench press", 3, "5", "2'"],
+      ["Seated row", 3, "8–10", "90\""],
+      ["Face pull", 2, "15", "60\""]
+    ]},
+    "Gym B": { "kind": "gym", "sub": "Lower body, test", "ex": [
+      ["Back squat", 3, "6", "2–3'"],
+      ["Leg curl", 2, "10–12", "60\""],
+      ["Farmer's carry", 2, "30", "60\"", "m"]
+    ]},
+    "Cal push": { "kind": "cal", "sub": "Handstands and dips", "ex": [
+      ["Wall handstand hold", 2, "30", "60\"", "sec"],
+      ["Dip", 3, "6–8", "90\""]
+    ]},
+    "Free": { "kind": "gym", "sub": "Add your own exercises", "ex": [] }
+  },
+  "runTypes": {
+    "Intervals": { "plan": "5 × 1000 m at 3:55–4:05 /km with 2' jog.", "lo": 235, "hi": 245, "min": 50 },
+    "Tempo": { "plan": "20 min at 4:25–4:35 /km.", "lo": 265, "hi": 275, "min": 45 },
+    "Easy": { "plan": "40 min at 5:30–6:00 /km.", "lo": 330, "hi": 360, "min": 45, "easy": true },
+    "5 km test": { "plan": "Goal: under 22:30, which is 4:30 /km.", "goal": 1350, "km": 5, "min": 35 },
+    "Other": { "plan": "", "min": 40 }
+  },
+  "goals": [
+    { "label": "5 km test", "type": "runBest", "run": "5 km test", "goalSec": 1350 },
+    { "label": "Bench press e1RM", "type": "e1rm", "exercise": "Bench press", "goalKg": 80 },
+    { "label": "Muscle-up", "type": "maxReps", "exercise": "Muscle-up", "goal": 1 },
+    { "label": "Dips", "type": "maxReps", "exercise": "Dip" },
+    { "label": "Wall handstand", "type": "maxSec", "exercise": "Wall handstand hold", "goal": 60 }
+  ],
+  "next": {
+    "Gym A|Bench press": { "sets": 4, "kg": 52.5, "reps": 5, "note": "Add 2.5 kg, keep 5 reps." },
+    "Gym B|Back squat": { "note": "First squat day: pick a weight you could lift 10 times." },
+    "Gym B|Leg curl": { "kg": 30 },
+    "Run|Easy": { "note": "Keep it conversational." }
+  }
+}

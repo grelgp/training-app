@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dev-dist/
+test-results/
+playwright-report/
+blob-report/
+.lighthouse/
+*.log
+
+# The build kit and the real training data stay on this computer:
+# nothing personal goes into this public repo.
+BUILD_BRIEF.md
+PLAN.md
+reference/
+data-repo/
+.private-markers

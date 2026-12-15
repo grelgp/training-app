@@ -1,0 +1,93 @@
+# Training tracker
+
+A training log for Android, installed from Chrome as an app. It logs gym, calisthenics,
+running, boxing and other sports, works offline, and saves each session as one JSON file in
+your private `training-data` repo on GitHub. Claude reads that repo to review your training,
+and writes `coach.json` (plan, weekly targets, next weights, notes), which the app picks up at
+its next sync.
+
+- **Local first.** Everything is saved on the phone (IndexedDB) before it goes anywhere, so
+  logging never waits for the network. The app syncs on start, when it comes back to the
+  foreground, when the phone goes online, after each save, every 30 s while changes wait, and
+  when you tap the sync pill or Settings → Sync now.
+- **One file per session** at `sessions/YYYY/YYYY-MM-DD_<id>.json`, in the schema described in
+  the `training-data` README. A file never moves, even if you change the session's date.
+- **The token stays on the phone.** It is only sent to `api.github.com`, in the Authorization
+  header. This repo holds only the app code: no token, no training data.
+
+## Develop
+
+```sh
+npm install
+npm run dev            # http://localhost:5173/training-app/
+npm test               # unit tests (Vitest)
+npm run typecheck
+npm run test:e2e       # Playwright at 390×844: logs gym, run and boxing against a fake GitHub
+                       # and checks the files it writes; installability; offline
+npm run check:mobile   # every screen and sheet at 360 px, light and dark: no sideways
+                       # overflow, tap targets at least 44 px; screenshots in test-results/screens/
+npm run check:pwa      # Lighthouse 11 PWA audit (run npm run build first)
+npm run check:secrets  # no token or personal data in published files
+```
+
+Playwright uses `/usr/bin/chromium` when it exists (or `CHROMIUM_PATH`), otherwise its own
+browser: `npx playwright install chromium`.
+
+## Deploy
+
+Push to `main`. The workflow in `.github/workflows/deploy.yml` runs the checks above, builds,
+and deploys to GitHub Pages (repo Settings → Pages → Source: **GitHub Actions**). Installed apps
+switch to the new version the next time they start, or right away from the Reload button on
+Today or Settings. It never reloads during a workout.
+
+## Set up the phone
+
+1. On the phone, in Chrome, sign in to github.com and create a token: profile picture →
+   Settings → Developer settings → Personal access tokens → **Fine-grained tokens** →
+   Generate new token.
+   - Expiration: Custom, one year from today.
+   - Repository access: Only select repositories → `training-data`.
+   - Permissions → Repository permissions → **Contents: Read and write**.
+   - Generate, then copy the token.
+2. Open `https://<your-user>.github.io/training-app/` in Chrome → menu ⋮ → **Install app**.
+3. Open the app → Settings → paste the token → **Save**. The owner is filled in from the
+   address, the repo is `training-data`. **Test connection** shows what it found.
+
+## Rotate the token
+
+GitHub emails you before the token expires. When it does, or if the phone is lost:
+
+1. If the phone is lost, delete the old token first: GitHub → Settings → Developer settings →
+   Fine-grained tokens → the token → Delete.
+2. Create a new token as in step 1 above, or open the old one and choose Regenerate token.
+3. In the app: Settings → paste it in Token → Save.
+
+An expired or revoked token shows "Token rejected". Nothing is lost: sessions wait on the
+phone and sync once the new token is saved. Settings → "Remove the token from this phone"
+deletes it from the app.
+
+## Add a workout template
+
+Templates live in `coach.json` in `training-data`, not in this app. Add one under `templates`
+(on github.com, or ask Claude):
+
+```json
+"Gym D": { "kind": "gym", "sub": "Upper body, volume", "ex": [
+  ["Incline bench press", 3, "8–10", "2'"],
+  ["Plank", 3, "45", "60\"", "sec"]
+]}
+```
+
+Each exercise is `[name, sets, target, rest, unit]`. The unit is optional: `reps` (default),
+`sec` or `m`. `kind` is `gym` or `cal`. Put `{ "t": "Gym D" }` in `planDefault` or a week of
+`plan` to schedule it. After the next sync it shows as a tile under "Log something else".
+
+## Troubleshooting
+
+| The app says | What to do |
+| --- | --- |
+| Token rejected | The token expired or was revoked: create a new one and save it in Settings. |
+| No write access | The token needs Contents: Read and write on `training-data`. |
+| Repo not found | Check the owner and repo in Settings, and that the token includes that repo. |
+| coach.json has an error | Fix the JSON on GitHub. Until then the app keeps the last good copy. |
+| Changes waiting | They are on the phone and sync when GitHub can be reached. |

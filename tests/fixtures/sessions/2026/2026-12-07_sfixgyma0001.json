@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "sfixgyma0001",
+  "kind": "gym",
+  "tpl": "Gym A",
+  "date": "2026-12-07",
+  "min": 55,
+  "rpe": 7,
+  "notes": "Felt strong.",
+  "ex": [
+    { "name": "Bench press", "unit": "reps", "sets": [{ "kg": 50, "reps": 5 }, { "kg": 50, "reps": 5 }, { "kg": 50, "reps": 5 }] },
+    { "name": "Seated row", "unit": "reps", "sets": [{ "kg": 40, "reps": 10 }, { "kg": 40, "reps": 10 }, { "kg": 40, "reps": 9 }] },
+    { "name": "Face pull", "unit": "reps", "sets": [{ "kg": 15, "reps": 15 }, { "kg": 15, "reps": 15 }] },
+    { "name": "Biceps curl", "unit": "reps", "sets": [{ "kg": 12, "reps": 10 }, { "kg": 12, "reps": 10 }] }
+  ],
+  "savedAt": "2026-12-07T18:05:00.000Z"
+}

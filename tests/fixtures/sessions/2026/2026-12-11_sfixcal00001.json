@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "id": "sfixcal00001",
+  "kind": "cal",
+  "tpl": "Cal push",
+  "date": "2026-12-11",
+  "min": 40,
+  "rpe": 7,
+  "notes": "",
+  "ex": [
+    { "name": "Wall handstand hold", "unit": "sec", "sets": [{ "sec": 25 }, { "sec": 30 }] },
+    { "name": "Dip", "unit": "reps", "sets": [{ "kg": 5, "reps": 6 }, { "reps": 8 }, { "reps": 8 }] }
+  ],
+  "savedAt": "2026-12-11T19:00:00.000Z"
+}

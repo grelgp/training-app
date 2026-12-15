@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "id": "sfixgymb0001",
+  "kind": "gym",
+  "tpl": "Gym B",
+  "date": "2026-12-09",
+  "min": 50,
+  "rpe": 6,
+  "notes": "",
+  "ex": [
+    { "name": "Leg curl", "unit": "reps", "sets": [{ "kg": 25, "reps": 12 }, { "kg": 25, "reps": 12 }] },
+    { "name": "Farmer's carry", "unit": "m", "sets": [{ "kg": 24, "m": 30 }, { "kg": 24, "m": 30 }] }
+  ],
+  "savedAt": "2026-12-09T18:40:00.000Z"
+}

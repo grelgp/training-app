@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "sfixrun00002",
+  "kind": "run",
+  "tpl": "Run",
+  "date": "2026-12-13",
+  "min": 35,
+  "rpe": 9,
+  "notes": "",
+  "run": { "type": "5 km test", "km": 5, "sec": 1390 },
+  "savedAt": "2026-12-13T09:00:00.000Z"
+}

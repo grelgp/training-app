@@ -1,0 +1,132 @@
+// Mobile check at 360 px (the narrowest common Android width), light and dark: every screen and
+// sheet must fit the width and every visible tap target must be at least 44 × 44 px.
+// Screenshots go to test-results/screens/.
+
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { connect, setup } from './helpers';
+
+interface Report {
+  overflow: string[];
+  small: string[];
+}
+
+function audit(): Report {
+  const W = document.documentElement.clientWidth;
+  const desc = (el: Element): string => {
+    const h = el as HTMLElement;
+    const id = h.id ? '#' + h.id : '';
+    const cls = h.classList.length ? '.' + [...h.classList].join('.') : '';
+    const a = h.dataset.a ? `[data-a=${h.dataset.a}]` : '';
+    const text = (h.textContent ?? '').trim().slice(0, 24);
+    return `${el.tagName.toLowerCase()}${id}${cls}${a} "${text}"`;
+  };
+  const shown = (el: Element): DOMRect | null => {
+    if (el.closest('[hidden], datalist, option, script, style')) return null;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') return null;
+    return r;
+  };
+  const overflow: string[] = [];
+  for (const el of document.querySelectorAll('body *')) {
+    // Wide tables scroll inside their card on purpose.
+    if (el.parentElement?.closest('.scroll')) continue;
+    const r = shown(el);
+    if (r && (r.left < -0.5 || r.right > W + 0.5)) overflow.push(`${desc(el)} spans ${Math.round(r.left)}–${Math.round(r.right)} of ${W}`);
+  }
+  if (document.documentElement.scrollWidth > W) overflow.push(`page scrolls sideways: ${document.documentElement.scrollWidth} > ${W}`);
+  const small: string[] = [];
+  for (const el of document.querySelectorAll('button, input, textarea, select, a[href], [data-a]')) {
+    const r = shown(el);
+    if (r && (r.width < 43.5 || r.height < 43.5)) small.push(`${desc(el)} is ${r.width.toFixed(1)} × ${r.height.toFixed(1)}`);
+  }
+  return { overflow, small };
+}
+
+async function check(page: Page, name: string, scheme: string, opts: { fullPage?: boolean } = {}): Promise<void> {
+  await page.evaluate(() => document.fonts.ready);
+  const r = await page.evaluate(audit);
+  const path = `test-results/screens/${name}-${scheme}.png`;
+  if (opts.fullPage === false) await page.screenshot({ path });
+  else {
+    // A viewport as tall as the page, so the fixed nav and bars sit where they belong.
+    const vp = page.viewportSize() ?? { width: 360, height: 780 };
+    const h = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: vp.width, height: Math.max(vp.height, h) });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path });
+    await page.setViewportSize(vp);
+  }
+  expect.soft(r.overflow, `${name} (${scheme}): nothing wider than the screen`).toEqual([]);
+  expect.soft(r.small, `${name} (${scheme}): tap targets of at least 44 × 44`).toEqual([]);
+}
+
+const sheet = { fullPage: false };
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`every screen and sheet fits a 360 px phone (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const { gh } = await setup(page);
+    const back = () => page.evaluate(() => history.back());
+    await check(page, '01-today-not-connected', scheme);
+
+    await page.locator('#nav button[data-v="set"]').click();
+    await check(page, '02-settings-empty', scheme);
+    await page.locator('#nav button[data-v="today"]').click();
+    await connect(page, gh);
+    await check(page, '03-today', scheme);
+
+    await page.locator('#nav button[data-v="log"]').click();
+    await check(page, '04-history', scheme);
+    await page.locator('#nav button[data-v="stats"]').click();
+    await check(page, '05-progress', scheme);
+    await page.locator('#nav button[data-v="set"]').click();
+    await page.locator('button[data-a="stest"]').click();
+    await expect(page.locator('#s-msg')).toContainText('Connected to tester/training-data');
+    await check(page, '06-settings', scheme);
+    await page.locator('#nav button[data-v="today"]').click();
+
+    await page.locator('button[data-a="pick"][data-t="Boxing"]').click();
+    await check(page, '07-sheet-boxing', scheme, sheet);
+    await back();
+    await page.locator('button[data-a="pick"][data-t="Other sport"]').click();
+    await page.locator('button[data-a="qrpe"][data-v="7"]').click();
+    await check(page, '08-sheet-other-sport', scheme, sheet);
+    await back();
+
+    await page.locator('button[data-a="pick"][data-t="Gym A"]').click();
+    await page.locator('#kg-0-0').fill('55');
+    await page.locator('button[data-a="tick"][data-i="0"][data-j="0"]').click();
+    await page.locator('button[data-a="tick"][data-i="0"][data-j="1"]').click();
+    await check(page, '09-gym-editor', scheme);
+    await page.locator('button[data-a="finish"]').click();
+    await check(page, '10-sheet-finish', scheme, sheet);
+    await page.locator('button[data-a="save"]').click();
+    await expect(page.locator('#toast')).toContainText('Gym A saved');
+
+    await page.locator('button[data-a="pick"][data-t="Cal push"]').click();
+    await page.locator('button[data-a="leave"]').click();
+    await check(page, '11-today-resume', scheme);
+    await page.locator('button[data-a="pick"][data-t="Run"]').click();
+    await check(page, '12-sheet-unfinished', scheme, sheet);
+    await page.locator('button[data-a="cnew"]').click();
+    await page.locator('button[data-a="cnew"]').click();
+    await expect(page.locator('.ed-h b')).toHaveText('Run');
+    await page.locator('#r-mm').fill('36');
+    await page.locator('#r-ss').fill('40');
+    await check(page, '13-run', scheme);
+    await page.locator('button[data-a="rtype"][data-v="Intervals"]').click();
+    await page.locator('#r-mm').fill('3');
+    await page.locator('#r-ss').fill('58');
+    await check(page, '14-run-intervals', scheme);
+    await page.locator('button[data-a="saverun"]').click();
+    await expect(page.locator('#toast')).toContainText('Run saved');
+    await check(page, '15-today-done', scheme);
+
+    // A revoked token: the pill and a note say what to do.
+    gh.token = 'a-new-token-not-on-the-phone';
+    await page.locator('.pill').first().click();
+    await expect(page.locator('.pill').first()).toHaveText('Token rejected');
+    await check(page, '16-today-token-rejected', scheme);
+  });
+}
