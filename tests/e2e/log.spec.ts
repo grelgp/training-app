@@ -217,7 +217,7 @@ test('Android back closes sheets and leaves the workout screen instead of quitti
   await expect(page.locator('.ed-h b')).toHaveText('Gym A');
   await back();
   await expect(page.locator('.resume b')).toHaveText('Gym A in progress');
-  await expect(page.locator('.resume small')).toContainText('1 of 11 sets done');
+  await expect(page.locator('.resume small').first()).toContainText('1 of 11 sets done');
 
   // The draft survives closing the app.
   await page.reload();

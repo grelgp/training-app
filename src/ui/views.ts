@@ -7,12 +7,14 @@ import { EXTRA, counts, paceInfo } from '../core/draft';
 import type { DEx, GymDraft, QuickDraft, RunDraft } from '../core/draft';
 import { fmtMin, fmtSet, lab, mmss, restTxt, summary, title } from '../core/format';
 import { goalRows, liftRows, weekHistory } from '../core/progress';
+import { READY_CHOICES } from '../core/timer';
+import type { Hold } from '../core/timer';
 import { KN, TARGET_KINDS } from '../core/types';
 import type { Kind, PlanItem, Session } from '../core/types';
 import { esc, kgS, num } from '../core/util';
 import { NEEDS_USER, changes } from '../data/sync';
 import type { Settings } from '../data/store';
-import { st, svc } from './state';
+import { prefs, st, svc } from './state';
 
 export const RPE = [5, 6, 7, 8, 9, 10];
 export const SPORTS = ['Padel', 'Pickleball', 'MTB', 'Other'];
@@ -96,7 +98,7 @@ function resumeCard(): string {
   }
   if (d.editing) sub = 'Editing ' + fmtD(d.date) + ' · ' + sub;
   else if (d.start) sub += ' · started ' + new Date(d.start).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  return `<div class="card resume"><b>${esc(d.kind === 'run' ? 'Run' : lab(d.tpl))} ${d.editing ? '· unsaved changes' : 'in progress'}</b><small>${esc(sub)}</small><div class="row2"><button class="go" data-a="resume">Resume</button><button class="ghost danger" data-a="drop" data-confirm="1">Discard</button></div></div>`;
+  return `<div class="card resume"><b>${esc(d.kind === 'run' ? 'Run' : lab(d.tpl))} ${d.editing ? '· unsaved changes' : 'in progress'}</b><small>${esc(sub)}</small>${d.kind !== 'run' && d.rest ? '<small id="rrest" class="tip"></small>' : ''}<div class="row2"><button class="go" data-a="resume">Resume</button><button class="ghost danger" data-a="drop" data-confirm="1">Discard</button></div></div>`;
 }
 
 function planCard(p: PlanItem, list: Session[]): string {
@@ -261,9 +263,25 @@ export function vSettings(): string {
 <p id="s-msg" class="smsg" role="status" hidden></p></div>`;
   h += `<h2 class="sec">Sync</h2><div class="card" id="sync-card">${syncCard()}</div>`;
   if (hasImport()) h += `<h2 class="sec">Runs from your watch</h2>${importCard('set')}`;
+  h += `<h2 class="sec">Timers</h2><div class="card" id="tmr-card">${timersCard()}</div>`;
   if (saved) h += `<button class="ghost wide danger" data-a="sforget" data-confirm="1">Remove the token from this phone</button>`;
   h += `<p class="ver">Training tracker ${esc(__APP_VERSION__)}</p></div>`;
   return h;
+}
+
+const toggle = (k: string, on: boolean, title: string, sub: string): string =>
+  `<button class="tg" role="switch" aria-checked="${on}" data-a="pref" data-k="${k}"><span><b>${title}</b><small>${sub}</small></span><i aria-hidden="true"></i></button>`;
+
+export function timersCard(): string {
+  const p = prefs();
+  return (
+    toggle('rest', p.rest, 'Rest timer', 'Starts when you tick a set, with the rest from your plan') +
+    toggle('sound', p.sound, 'Sound', 'Beeps for the last seconds of rests and holds') +
+    `<div class="lbl tsep">Get ready before a hold</div><div class="chips">${READY_CHOICES.map(
+      (n) => `<button class="chip${p.ready === n ? ' on' : ''}" data-a="pref" data-k="ready" data-v="${n}">${n} s</button>`,
+    ).join('')}</div>` +
+    `<p class="hint">Timed sets have a &#9654;&#65038; button: it times the hold and fills in the seconds. The phone vibrates when a timer ends, and the screen stays on while one runs.</p>`
+  );
 }
 
 export function exsHtml(d: GymDraft): string {
@@ -281,22 +299,35 @@ export function vEdit(d: GymDraft): string {
   return `<header class="ed-h"><div class="wrap"><button class="back" data-a="leave">‹ Back</button><div class="t"><b>${esc(lab(d.tpl))}</b><small id="clock">${d.editing ? 'Editing ' + esc(fmtD(d.date)) : 'Started just now'}</small></div></div></header>
 <div class="wrap pb"><div id="exs">${exsHtml(d)}</div>
 <div class="card addx"><label for="nx">Add an exercise</label><div class="addr"><input id="nx" list="exl" placeholder="Name, e.g. Dip" autocomplete="off" enterkeyhint="done"><button class="go" data-a="addex">Add</button></div><datalist id="exl">${names.map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist></div></div>
-<div class="ed-b"><div class="wrap"><span id="setc"></span><button class="go" data-a="finish">${d.editing ? 'Save…' : 'Finish'}</button></div></div>`;
+<div class="ed-b"><div id="rest" class="restp" hidden><div class="rbar"><i></i></div><div class="wrap"><div class="t"><small aria-live="polite"></small><b role="timer"></b></div><button class="sm" data-a="radj" data-v="-15" aria-label="15 seconds less">−15</button><button class="sm" data-a="radj" data-v="15" aria-label="15 seconds more">+15</button><button class="sm" data-a="rskip"></button></div></div><div class="wrap"><span id="setc"></span><button class="go" data-a="finish">${d.editing ? 'Save…' : 'Finish'}</button></div></div>`;
 }
 
 export function vEx(d: GymDraft, e: DEx, i: number): string {
   const cal = d.kind === 'cal',
     u = e.unit || 'reps',
-    info = [e.target, e.rest ? restTxt(e.rest) : ''].filter(Boolean).join(' · ');
+    // Timed sets get a hold timer, except when editing a saved session.
+    tm = u === 'sec' && !d.editing,
+    info = [e.target, e.restSec ? 'rest ' + mmss(e.restSec) : e.rest ? restTxt(e.rest) : ''].filter(Boolean).join(' · ');
   return `<div class="ex-h"><div><h3>${esc(e.name)}</h3>${info ? `<small>${esc(info)}</small>` : ''}${e.last ? `<small>Last ${esc(e.last)}</small>` : ''}${e.tip ? `<small class="tip">${esc(e.tip)}</small>` : ''}</div><button class="x" data-a="rmex" data-i="${i}" aria-label="Remove ${esc(e.name)}">×</button></div>
-<div class="sh"><span>Set</span><span>${cal ? '+kg' : 'kg'}</span><button data-a="unit" data-i="${i}" aria-label="Change unit, now ${u}">${u} ▾</button><span></span></div>
+<div class="sh${tm ? ' tm' : ''}"><span>Set</span><span>${cal ? '+kg' : 'kg'}</span><button data-a="unit" data-i="${i}" aria-label="Change unit, now ${u}">${u} ▾</button>${tm ? '<span></span>' : ''}<span></span></div>
 ${e.sets
   .map(
     (s, j) =>
-      `<div class="set${s.done ? ' done' : ''}"><span class="n">${j + 1}</span><input id="kg-${i}-${j}" data-f="kg" data-i="${i}" data-j="${j}" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${esc(s.kg)}" placeholder="${esc(s.hk !== '' ? s.hk : cal ? 'BW' : 'kg')}" aria-label="Set ${j + 1} weight"><input id="v-${i}-${j}" data-f="v" data-i="${i}" data-j="${j}" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="${esc(s.v)}" placeholder="${esc(s.hv !== '' ? s.hv : u)}" aria-label="Set ${j + 1} ${u}"><button class="tk" data-a="tick" data-i="${i}" data-j="${j}" aria-pressed="${s.done}" aria-label="Set ${j + 1} done">✓</button></div>`,
+      `<div class="set${s.done ? ' done' : ''}${tm ? ' tm' : ''}"><span class="n">${j + 1}</span><input id="kg-${i}-${j}" data-f="kg" data-i="${i}" data-j="${j}" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${esc(s.kg)}" placeholder="${esc(s.hk !== '' ? s.hk : cal ? 'BW' : 'kg')}" aria-label="Set ${j + 1} weight"><input id="v-${i}-${j}" data-f="v" data-i="${i}" data-j="${j}" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="${esc(s.v)}" placeholder="${esc(s.hv !== '' ? s.hv : u)}" aria-label="Set ${j + 1} ${u}">${
+        tm ? (s.done ? '<span></span>' : `<button class="tk" data-a="hold" data-i="${i}" data-j="${j}" aria-label="Time set ${j + 1}">&#9654;&#65038;</button>`) : ''
+      }<button class="tk" data-a="tick" data-i="${i}" data-j="${j}" aria-pressed="${s.done}" aria-label="Set ${j + 1} done">✓</button></div>`,
   )
   .join('')}
 <div class="ex-f"><button class="sm" data-a="addset" data-i="${i}">+ Set</button><button class="sm" data-a="subset" data-i="${i}">− Set</button><span class="sp"></span>${u === 'sec' ? '' : `<button class="sm" data-a="bump" data-i="${i}">+2.5 kg</button>`}<button class="sm strong" data-a="all" data-i="${i}">✓ All</button></div>`;
+}
+
+/** The hold timer: main.ts fills in the phase, the digits and the bar as it runs. */
+export function holdHtml(h: Hold, e: DEx): string {
+  const what =
+    h.mode === 'up' ? 'max' + (h.goal ? ' · goal ' + h.goal + ' s' : '') : h.goal + ' s' + (h.sides === 2 ? ' each side' : '');
+  return `<div class="wrap"><h2 id="hold-n">${esc(e.name)}</h2><p class="hs">Set ${h.j + 1} of ${e.sets.length} · ${esc(what)}</p>
+<p class="hp" aria-live="polite"></p><div class="hd" role="timer"></div><div class="hbar"><i></i></div><p class="hn"></p>
+<div class="row2"><button class="ghost" data-a="hcancel">Cancel</button><button class="go" data-a="hgo">Start now</button></div></div>`;
 }
 
 /** Date, duration, effort and notes: shared by the finish sheet and the run screen. */

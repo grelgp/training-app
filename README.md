@@ -89,6 +89,35 @@ Each exercise is `[name, sets, target, rest, unit]`. The unit is optional: `reps
 `sec` or `m`. `kind` is `gym` or `cal`. Put `{ "t": "Gym D" }` in `planDefault` or a week of
 `plan` to schedule it. After the next sync it shows as a tile under "Log something else".
 
+The rest sets the rest timer, so start it with a time: `2'`, `90"`, `1'30"`, `1:30`, `2 min`,
+`45 s`, or a range such as `2–3'` (the timer uses the lower end). Text after the time is fine
+(`2' · heavy day`). A rest without a time (`superset with Dip`, `other side straight away`) starts
+no timer. Put `/side` in the target of a timed exercise held on each side (`30/side`), and
+`max` in the target of a hold to the limit.
+
+## Timers
+
+- **Rest.** Ticking a set starts a countdown above the Finish bar, from the exercise's rest
+  (90 s for an exercise without one, such as one added during the workout). −15 and +15 change
+  it, and the new length is kept for the next sets of that exercise; Skip ends it. The last
+  three seconds beep, the end beeps and vibrates, then the panel counts the time over until you
+  tap OK or tick the next set, and goes away by itself after five minutes. Unticking the set
+  cancels the rest, and ticking the last set left in the workout starts none. The rest is kept
+  with the workout, so it goes on if you leave the screen or close the app; Today's resume card
+  shows it.
+- **Holds.** Timed sets (unit `sec`) have a ▶ button. It opens a full-screen timer: a get-ready
+  countdown (Start now skips it), then a countdown from the set's time, typed or the grey hint.
+  At 0:00 it fills in the seconds, ticks the set and starts the rest; Stop ends it early and
+  records the time held. A per-side target runs twice, with 5 s to switch sides. A `max`
+  target, or a set without a time, runs a stopwatch instead: it beeps when you pass the set's
+  time, and Stop records the time held. Cancel or Back closes the timer without recording
+  anything.
+- **Settings → Timers**: rest timer on or off, sound on or off (the phone always vibrates), and
+  the get-ready time (3, 5, 10 or 15 s). These stay on the phone.
+- The screen stays on while a countdown runs. With the screen off or another app in front,
+  Android may hold back the beeps and the vibration; the timers are right again when the app is
+  back.
+
 ## Troubleshooting
 
 | The app says | What to do |

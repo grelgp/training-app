@@ -99,14 +99,28 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.locator('#kg-0-0').fill('55');
     await page.locator('button[data-a="tick"][data-i="0"][data-j="0"]').click();
     await page.locator('button[data-a="tick"][data-i="0"][data-j="1"]').click();
+    await expect(page.locator('#rest')).toBeVisible();
     await check(page, '09-gym-editor', scheme);
+    // The clock is fixed here: − until the rest is over.
+    for (let k = 0; k < 8; k++) await page.locator('button[data-a="radj"][data-v="-15"]').click();
+    await expect(page.locator('#rest')).toHaveClass(/over/);
+    await check(page, '09b-rest-over', scheme, sheet);
     await page.locator('button[data-a="finish"]').click();
     await check(page, '10-sheet-finish', scheme, sheet);
     await page.locator('button[data-a="save"]').click();
     await expect(page.locator('#toast')).toContainText('Gym A saved');
 
     await page.locator('button[data-a="pick"][data-t="Cal push"]').click();
+    await check(page, '10b-cal-editor', scheme);
+    await page.locator('button[data-a="hold"][data-i="0"][data-j="0"]').click();
+    await check(page, '10c-hold-ready', scheme, sheet);
+    await page.locator('button[data-a="hgo"]').click();
+    await expect(page.locator('#hold')).toHaveClass(/ph-hold/);
+    await check(page, '10d-hold', scheme, sheet);
+    await page.locator('button[data-a="hcancel"]').click();
+    await page.locator('button[data-a="tick"][data-i="0"][data-j="0"]').click();
     await page.locator('button[data-a="leave"]').click();
+    await expect(page.locator('#rrest')).toHaveText('Rest 1:00 · Wall handstand hold');
     await check(page, '11-today-resume', scheme);
     await page.locator('button[data-a="pick"][data-t="Run"]').click();
     await check(page, '12-sheet-unfinished', scheme, sheet);

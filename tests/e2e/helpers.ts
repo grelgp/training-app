@@ -13,13 +13,21 @@ export interface Setup {
   consoleLines: string[];
 }
 
-/** Fixed clock, a fake GitHub with the fixture repo behind api.github.com, then the app. */
-export async function setup(page: Page, opts: { connect?: boolean; importer?: boolean } = {}): Promise<Setup> {
+/**
+ * Fixed clock, a fake GitHub with the fixture repo behind api.github.com, then the app.
+ * `clock: 'fake'` installs a clock that tests move with page.clock (for timers) instead.
+ * `importer` puts the run import's workflow in the repo, so the app offers Import from Garmin.
+ */
+export async function setup(
+  page: Page,
+  opts: { connect?: boolean; clock?: 'fixed' | 'fake'; importer?: boolean } = {},
+): Promise<Setup> {
   const gh = new FakeGitHub(opts.importer ? [...repoFiles(), importerFile()] : repoFiles());
   const consoleLines: string[] = [];
   page.on('console', (m) => consoleLines.push(m.text()));
   page.on('pageerror', (e) => consoleLines.push('pageerror: ' + e.message));
-  await page.clock.setFixedTime(NOW);
+  if (opts.clock === 'fake') await page.clock.install({ time: NOW });
+  else await page.clock.setFixedTime(NOW);
   await page.route('https://api.github.com/**', async (route) => {
     const req = route.request();
     if (req.url().includes(gh.token)) throw new Error('The token must never be in a URL');
