@@ -9,9 +9,10 @@ import {
   sessionPath,
 } from '../../src/core/session';
 import { boxingSession, gymSession, quickSession, runSession } from '../../src/core/save';
+import { draftFrom } from '../../src/core/draft';
 import type { DEx, GymDraft, RunDraft } from '../../src/core/draft';
 import type { Session } from '../../src/core/types';
-import { REAL_DATA, fixtureCoach, repoFiles } from '../support/fixtures';
+import { REAL_DATA, fixtureCoach, importedPath, importedRun, repoFiles } from '../support/fixtures';
 
 const roundTrip = (path: string, text: string) =>
   serializeSession(normalizeSession(JSON.parse(text), idFromPath(path)) as Session);
@@ -309,5 +310,19 @@ describe('saving drafts as sessions', () => {
       notes: '',
       savedAt: '2026-12-16T18:00:00.000Z',
     });
+  });
+});
+
+describe('runs imported from the watch', () => {
+  it('keep their layout, and adding the effort in the app changes only rpe and savedAt', () => {
+    const path = importedPath('2026-12-16'),
+      text = importedRun('2026-12-16'),
+      now = new Date('2026-12-16T19:30:00.000Z');
+    expect(roundTrip(path, text)).toBe(text);
+    const s = normalizeSession(JSON.parse(text), idFromPath(path)) as Session;
+    const d = draftFrom({ coach: fixtureCoach(), S: [s], draftId: null }, s) as RunDraft;
+    d.rpe = 8;
+    const saved = runSession(fixtureCoach(), d, s, now) as Session;
+    expect(serializeSession(saved)).toBe(importedRun('2026-12-16', 8, now.toISOString()));
   });
 });

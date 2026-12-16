@@ -27,6 +27,17 @@ export interface TreeEntry {
 
 export type FetchFn = (input: string, init: RequestInit) => Promise<Response>;
 
+/** A GitHub Actions run, as far as the app cares. */
+export interface WorkflowRun {
+  id: number;
+  /** queued, in_progress, completed… */
+  status: string;
+  /** success, failure… once completed. */
+  conclusion: string | null;
+  /** The run's page on github.com. */
+  url: string;
+}
+
 export const API = 'https://api.github.com';
 
 const encPath = (p: string): string => p.split('/').map(encodeURIComponent).join('/');
@@ -89,9 +100,29 @@ export class GitHub {
     throw await toError(res);
   }
 
-  async repoInfo(): Promise<{ fullName: string; private: boolean }> {
-    const j = (await (await this.call('GET', '')).json()) as { full_name?: string; private?: boolean };
-    return { fullName: String(j.full_name ?? ''), private: j.private === true };
+  async repoInfo(): Promise<{ fullName: string; private: boolean; defaultBranch: string }> {
+    const j = (await (await this.call('GET', '')).json()) as { full_name?: string; private?: boolean; default_branch?: string };
+    return { fullName: String(j.full_name ?? ''), private: j.private === true, defaultBranch: String(j.default_branch || 'main') };
+  }
+
+  /** The newest run of a workflow started by hand (or by the app), or null if there is none. */
+  async lastDispatchRun(workflow: string): Promise<WorkflowRun | null> {
+    const j = (await (
+      await this.call('GET', `/actions/workflows/${encodeURIComponent(workflow)}/runs?event=workflow_dispatch&per_page=1`)
+    ).json()) as { workflow_runs?: { id?: unknown; status?: unknown; conclusion?: unknown; html_url?: unknown }[] };
+    const r = j.workflow_runs?.[0];
+    if (!r || typeof r.id !== 'number') return null;
+    return {
+      id: r.id,
+      status: String(r.status ?? ''),
+      conclusion: typeof r.conclusion === 'string' ? r.conclusion : null,
+      url: typeof r.html_url === 'string' && r.html_url.startsWith('https://github.com/') ? r.html_url : '',
+    };
+  }
+
+  /** Start a workflow that has a workflow_dispatch trigger. Needs Actions: Read and write. */
+  async dispatch(workflow: string, ref: string): Promise<void> {
+    await this.call('POST', `/actions/workflows/${encodeURIComponent(workflow)}/dispatches`, { body: { ref } });
   }
 
   /** Every file in the repo with its blob sha. An empty repository has no tree (409). */

@@ -2,6 +2,7 @@
 // against a fake GitHub, and check the exact files and commits it writes.
 
 import { expect, test } from '@playwright/test';
+import { IMPORTED_ID, importedPath, importedRun } from '../support/fixtures';
 import { NOW, TODAY, connect, idOf, oneNewFile, setup } from './helpers';
 
 const SAVED = NOW.toISOString();
@@ -226,4 +227,86 @@ test('Android back closes sheets and leaves the workout screen instead of quitti
   await expect(page.locator('.band h1')).toHaveText('Progress');
   await back();
   await expect(page.locator('.resume b')).toHaveText('Gym A in progress');
+});
+
+test('Import from Garmin brings the run in, then Add effort rates it', async ({ page }) => {
+  const { gh, consoleLines } = await setup(page, { connect: true, importer: true });
+  const path = importedPath(TODAY);
+  // The fake workflow run completes at the app's first look (2 s after the start).
+  gh.runSteps = 1;
+
+  // The run screen offers the import; the workflow "commits" the run when it completes.
+  await page.locator('button[data-a="run"][data-r="Easy"]').click();
+  await expect(page.locator('#imp b')).toHaveText('Ran with your watch?');
+  gh.reset();
+  gh.onRunComplete = () => gh.write(path, importedRun(TODAY));
+  await page.locator('button[data-a="import"]').click();
+  await expect(page.locator('button[data-a="import"]')).toBeDisabled();
+  await expect(page.locator('#imp .smsg')).toHaveText('Importing from Garmin… about a minute.');
+  await expect(page.locator('#toast')).toContainText('Intervals run imported', { timeout: 10_000 });
+  expect(gh.calls.find((c) => c.method === 'POST')).toMatchObject({
+    path: '/actions/workflows/import-runs.yml/dispatches',
+    ref: 'main',
+  });
+
+  // The empty run form is gone; Today has the run, and its card asks for the effort.
+  await expect(page.locator('.band h1')).toHaveText('Gym B + Boxing + Easy');
+  await expect(page.locator('.resume')).toHaveCount(0);
+  const card = page.locator('.card.plan', { hasText: 'Intervals · done' });
+  await expect(card.locator('small')).toHaveText('6 × 800 m, avg 3:03 · 3:49 /km · HR 168');
+  await card.locator(`button[data-a="open"][data-id="${IMPORTED_ID}"]`).click();
+  await expect(page.locator('.ed-h small')).toHaveText('Editing Wed 16 Dec');
+  await expect(page.locator('#imp')).toHaveCount(0);
+  await expect(page.locator('.planl').first()).toHaveText('From your watch: “Intervals 6x800”, 9.84 km in 46:35.');
+  await page.locator('button[data-a="rpe"][data-v="8"]').click();
+  await page.locator('button[data-a="saverun"]').click();
+  await expect(page.locator('#toast')).toContainText('Changes saved');
+
+  // Same file, only the effort and savedAt changed: the watch record stays.
+  await expect.poll(() => gh.text(path)).toBe(importedRun(TODAY, 8, SAVED));
+  expect(gh.commits.at(-1)).toEqual({ op: 'put', path, message: `Update Intervals run ${TODAY}` });
+  await expect(card.locator('button[data-a="open"]')).toHaveText('Edit');
+  expect(consoleLines.filter((l) => l.includes(gh.token))).toEqual([]);
+});
+
+test('Import from Garmin says what to fix, and shows only when the repo has the import', async ({ page }) => {
+  const { gh } = await setup(page, { connect: true, importer: true });
+  gh.runSteps = 1;
+
+  // Settings: its own section, here with a token that can't start workflows.
+  await page.locator('#nav button[data-v="set"]').click();
+  await expect(page.locator('h2.sec').filter({ hasText: 'Runs from your watch' })).toHaveCount(1);
+  gh.rules.push({ path: /^\/actions\//, status: 403, body: { message: 'Resource not accessible by personal access token' } });
+  await page.locator('button[data-a="import"]').click();
+  await expect(page.locator('#imp .smsg.bad')).toHaveText(
+    "The token can't start the import. On GitHub, give it Actions: Read and write for training-data, then try again.",
+  );
+
+  // A run that fails links to its log; nothing new keeps the form.
+  gh.runConclusion = 'failure';
+  await page.locator('button[data-a="import"]').click();
+  await expect(page.locator('#imp .smsg.bad')).toHaveText('The import failed on GitHub. Its log says why.', { timeout: 10_000 });
+  await expect(page.locator('#imp a')).toHaveAttribute('href', 'https://github.com/tester/training-data/actions/runs/9001');
+  gh.runConclusion = 'success';
+  await page.locator('#nav button[data-v="today"]').click();
+  await page.locator('button[data-a="run"][data-r="Easy"]').click();
+  await expect(page.locator('#imp .smsg')).toHaveCount(0);
+  await page.locator('#r-mm').fill('40');
+  await page.locator('button[data-a="import"]').click();
+  await expect(page.locator('#imp .smsg')).toHaveText('No new run on Garmin yet. Has the watch synced? Try again in a minute.', {
+    timeout: 10_000,
+  });
+  await expect(page.locator('#r-mm')).toHaveValue('40');
+
+  // Without the workflow in the repo, neither the card nor the section shows.
+  gh.remove('.github/workflows/import-runs.yml');
+  await page.locator('button[data-a="leave"]').click();
+  await page.locator('.pill').first().click();
+  await expect(page.locator('.pill').first()).toHaveText('Synced just now');
+  await page.locator('button[data-a="resume"]').click();
+  await expect(page.locator('.ed-h b')).toHaveText('Run');
+  await expect(page.locator('#imp')).toHaveCount(0);
+  await page.locator('button[data-a="leave"]').click();
+  await page.locator('#nav button[data-v="set"]').click();
+  await expect(page.locator('h2.sec').filter({ hasText: 'Runs from your watch' })).toHaveCount(0);
 });

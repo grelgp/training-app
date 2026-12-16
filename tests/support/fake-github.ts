@@ -25,6 +25,19 @@ export interface Call {
   message?: string;
   /** sha sent with a write. */
   sha?: string;
+  /** Branch sent with a workflow dispatch. */
+  ref?: string;
+}
+
+/** A workflow run started by a dispatch. */
+export interface FakeRun {
+  id: number;
+  workflow: string;
+  status: 'queued' | 'in_progress' | 'completed';
+  conclusion: string | null;
+  html_url: string;
+  /** Looks at the runs list left before it completes. */
+  left: number;
 }
 
 export interface Rule {
@@ -44,7 +57,7 @@ export const gitSha = (text: string): string =>
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': 'authorization, content-type, accept, x-github-api-version',
-  'access-control-allow-methods': 'GET, PUT, DELETE, OPTIONS',
+  'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS',
 };
 
 export class FakeGitHub {
@@ -60,6 +73,12 @@ export class FakeGitHub {
   offline = false;
   /** Runs just before a write is applied, to simulate something happening during a push. */
   beforeWrite?: (path: string, method: string) => void | Promise<void>;
+  /** Workflow runs, newest last. A dispatch adds one; it completes after `runSteps` looks. */
+  readonly runs: FakeRun[] = [];
+  runSteps = 2;
+  runConclusion = 'success';
+  /** What a dispatched run does when it completes, like committing imported sessions. */
+  onRunComplete?: (run: FakeRun) => void;
 
   constructor(files: { path: string; text: string }[] = []) {
     for (const f of files) this.write(f.path, f.text);
@@ -113,10 +132,11 @@ export class FakeGitHub {
     const m = /^\/repos\/([^/]+)\/([^/]+)(\/.*)?$/.exec(u.pathname);
     const path = (m?.[3] ?? '') + u.search;
     const out = await this.route(method, req, m, path);
-    const body = req.body ? (JSON.parse(req.body) as { message?: string; sha?: string }) : {};
+    const body = req.body ? (JSON.parse(req.body) as { message?: string; sha?: string; ref?: string }) : {};
     const call: Call = { method, path: decodeURIComponent(path), status: out.status };
     if (body.message) call.message = body.message;
     if (body.sha) call.sha = body.sha;
+    if (body.ref) call.ref = body.ref;
     this.calls.push(call);
     return out;
   }
@@ -154,6 +174,26 @@ export class FakeGitHub {
       if ((req.headers.accept ?? '').includes('raw'))
         return this.res(200, text, { 'content-type': 'application/vnd.github.raw+json; charset=utf-8' });
       return this.res(200, { sha: blob[1], encoding: 'base64', content: Buffer.from(text).toString('base64') });
+    }
+    const wf = /^\/actions\/workflows\/([^/?]+)\/(runs|dispatches)(\?.*)?$/.exec(path);
+    if (wf) {
+      const name = decodeURIComponent(wf[1] as string);
+      if (!this.files.has('.github/workflows/' + name)) return this.res(404, { message: 'Not Found' });
+      if (method === 'POST' && wf[2] === 'dispatches') {
+        const id = 9000 + this.runs.length + 1;
+        this.runs.push({ id, workflow: name, status: 'queued', conclusion: null, html_url: `https://github.com/${this.owner}/${this.repo}/actions/runs/${id}`, left: this.runSteps });
+        return { status: 204, headers: { ...CORS }, body: '' };
+      }
+      if (method === 'GET' && wf[2] === 'runs') {
+        for (const r of this.runs)
+          if (r.status !== 'completed' && --r.left <= 0) {
+            r.status = 'completed';
+            r.conclusion = this.runConclusion;
+            this.onRunComplete?.(r);
+          } else if (r.status === 'queued') r.status = 'in_progress';
+        const list = this.runs.filter((r) => r.workflow === name).reverse();
+        return this.res(200, { total_count: list.length, workflow_runs: list.map(({ left: _left, ...r }) => ({ ...r, event: 'workflow_dispatch' })) });
+      }
     }
     const cm = /^\/contents\/(.+)$/.exec(path);
     if (cm) {

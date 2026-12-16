@@ -4,7 +4,8 @@
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { connect, setup } from './helpers';
+import { importedPath, importedRun } from '../support/fixtures';
+import { TODAY, connect, setup } from './helpers';
 
 interface Report {
   overflow: string[];
@@ -66,7 +67,7 @@ const sheet = { fullPage: false };
 for (const scheme of ['light', 'dark'] as const) {
   test(`every screen and sheet fits a 360 px phone (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    const { gh } = await setup(page);
+    const { gh } = await setup(page, { importer: true });
     const back = () => page.evaluate(() => history.back());
     await check(page, '01-today-not-connected', scheme);
 
@@ -123,10 +124,20 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.locator('#toast')).toContainText('Run saved');
     await check(page, '15-today-done', scheme);
 
+    // Import from Garmin: a run comes in from the watch, and its card asks for the effort.
+    gh.runSteps = 1;
+    gh.onRunComplete = () => gh.write(importedPath(TODAY), importedRun(TODAY));
+    await page.locator('button[data-a="pick"][data-t="Run"]').click();
+    await page.locator('button[data-a="import"]').click();
+    await expect(page.locator('#imp .smsg')).toHaveText('Importing from Garmin… about a minute.');
+    await check(page, '16-run-importing', scheme);
+    await expect(page.locator('#toast')).toContainText('Intervals run imported', { timeout: 10_000 });
+    await check(page, '17-today-imported', scheme);
+
     // A revoked token: the pill and a note say what to do.
     gh.token = 'a-new-token-not-on-the-phone';
     await page.locator('.pill').first().click();
     await expect(page.locator('.pill').first()).toHaveText('Token rejected');
-    await check(page, '16-today-token-rejected', scheme);
+    await check(page, '18-today-token-rejected', scheme);
   });
 }

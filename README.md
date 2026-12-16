@@ -14,6 +14,11 @@ its next sync.
   the `training-data` README. A file never moves, even if you change the session's date.
 - **The token stays on the phone.** It is only sent to `api.github.com`, in the Authorization
   header. This repo holds only the app code: no token, no training data.
+- **Runs from the watch.** Runs recorded on a Garmin watch need no form: the `training-data`
+  repo's Import runs workflow brings them in from intervals.icu every hour, and **Import from
+  Garmin** (run screen and Settings) starts it at once, then syncs. Imported runs ask for the
+  effort on Today ("Add effort"). The app shows the button only when the repo has that
+  workflow; its setup is in the `training-data` README, "Runs from your watch".
 
 ## Develop
 
@@ -48,7 +53,8 @@ away from the Reload button on Today or Settings. It never reloads during a work
    Generate new token.
    - Expiration: Custom, one year from today.
    - Repository access: Only select repositories → `training-data`.
-   - Permissions → Repository permissions → **Contents: Read and write**.
+   - Permissions → Repository permissions → **Contents: Read and write**, and for Import from
+     Garmin, **Actions: Read and write**. An existing token can be edited to add it.
    - Generate, then copy the token.
 2. Open `https://<your-user>.github.io/training-app/` in Chrome → menu ⋮ → **Install app**.
 3. Open the app → Settings → paste the token → **Save**. The owner is filled in from the

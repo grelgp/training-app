@@ -9,7 +9,9 @@ README.md first.
 - `src/core/`: pure logic, ported from the prototype: dates, formatting, coach.json parsing,
   workout drafts, saving, progress, and `session.ts` (the exact file layout).
 - `src/data/`: `store.ts` (IndexedDB mirrored in memory: sessions, outbox, kv),
-  `github.ts` (REST client), `sync.ts` (push the outbox, then pull the tree and coach.json).
+  `github.ts` (REST client), `sync.ts` (push the outbox, then pull the tree and coach.json),
+  `importer.ts` ("Import from Garmin": start the training-data repo's Import runs workflow,
+  wait for its run, then sync).
 - `src/ui/`: `views.ts` (screens as HTML strings), `nav.ts` (Android back),
   `state.ts`; `src/main.ts` wires events and actions.
 - `tests/unit/` (Vitest), `tests/e2e/` (Playwright), `tests/support/fake-github.ts`

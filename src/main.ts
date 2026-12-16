@@ -27,11 +27,12 @@ import {
   typeValue,
 } from './core/draft';
 import type { Draft, GymDraft, QuickDraft, RunDraft } from './core/draft';
-import { lab, mmss } from './core/format';
+import { lab, mmss, title } from './core/format';
 import { exportText } from './core/progress';
 import { boxingSession, gymSession, quickSession, runSession } from './core/save';
 import type { Session } from './core/types';
 import { esc, newId } from './core/util';
+import { importRuns } from './data/importer';
 import { Store } from './data/store';
 import type { Settings } from './data/store';
 import { NEEDS_USER, SyncEngine, testConnection } from './data/sync';
@@ -43,6 +44,7 @@ import {
   conflictHtml,
   exsHtml,
   finishHtml,
+  importInner,
   paceHtml,
   quickHtml,
   syncCard,
@@ -357,6 +359,7 @@ function openRun(type: string | null): void {
     const t = type || planFor(st.coach, today()).find((p) => p.r)?.r || (types.includes('Easy') ? 'Easy' : (types[0] ?? 'Easy'));
     st.draft = buildRun(ctx(), t);
     keepDraft();
+    if (!st.importing) st.importMsg = st.importUrl = '';
   } else if (type && d.kind === 'run' && d.type !== type && !d.mm && !d.ss) {
     setRunType(ctx(), type, d);
     keepDraft();
@@ -457,6 +460,54 @@ function saveRun(): void {
   clearDraft();
   leaveScreen('today');
   toast((ed ? 'Changes saved' : 'Run saved') + (r ? ' · ' + mmss(r.sec / r.km) + ' /km' : ''));
+}
+
+// Import from Garmin: the Import runs workflow in the repo brings the runs, a sync shows them.
+
+/** A new run form with nothing typed in: it can go when the import brings the run. */
+const untouched = (d: RunDraft): boolean => !d.editing && !d.mm && !d.ss && !d.hr && !d.notes.trim() && !d.rpe;
+
+function paintImport(): void {
+  const el = $('#imp');
+  if (el) el.innerHTML = importInner(el.dataset.w ?? '');
+}
+
+async function startImport(): Promise<void> {
+  if (st.importing) return;
+  st.importing = true;
+  st.importBad = false;
+  st.importUrl = '';
+  st.importMsg = 'Starting the import on GitHub…';
+  paintImport();
+  const r = await importRuns({
+    sync: svc.sync,
+    store: svc.store,
+    onStep: (t) => {
+      st.importMsg = t;
+      paintImport();
+    },
+  });
+  st.importing = false;
+  if (!r.ok) {
+    st.importMsg = r.message;
+    st.importBad = true;
+    st.importUrl = r.url ?? '';
+    paintImport();
+    return;
+  }
+  const first = r.added[0];
+  if (!first) {
+    st.importMsg = 'No new run on Garmin yet. Has the watch synced? Try again in a minute.';
+    paintImport();
+    return;
+  }
+  st.importMsg = '';
+  const d = runDraft();
+  if (st.view === 'run' && d && untouched(d)) {
+    clearDraft();
+    leaveScreen('today');
+  } else paintImport();
+  toast(r.added.length === 1 ? title(first) + ' run imported' : r.added.length + ' runs imported');
 }
 
 function copyExport(): void {
@@ -779,6 +830,9 @@ document.addEventListener('click', (e) => {
     }
     case 'copy':
       copyExport();
+      break;
+    case 'import':
+      void startImport();
       break;
     case 'syncnow':
       localError = '';
