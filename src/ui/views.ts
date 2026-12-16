@@ -117,8 +117,37 @@ function planCard(p: PlanItem, list: Session[]): string {
   return `<div class="card plan k-${T?.kind ?? 'gym'}"><span class="dot"></span><div class="t"><b>${esc(p.t)}</b><small>${esc(T?.sub ?? '')} · ${T?.ex.length ?? 0} exercises</small></div><button class="go" data-a="start" data-t="${esc(p.t)}">${res ? 'Resume' : 'Start'}</button></div>`;
 }
 
+/** A run from the watch comes in without an effort: its card asks for one. */
+const needsEffort = (s: Session): boolean => s.kind === 'run' && !!s.watch && !s.rpe;
+
 function doneCard(s: Session): string {
-  return `<div class="card plan k-${esc(s.kind)}"><span class="dot"></span><div class="t"><b>${esc(title(s))} · done</b><small>${esc(summary(s))}</small></div><button class="ghost" data-a="open" data-id="${esc(s.id)}">Edit</button></div>`;
+  return `<div class="card plan k-${esc(s.kind)}"><span class="dot"></span><div class="t"><b>${esc(title(s))} · done</b><small>${esc(summary(s))}</small></div><button class="ghost" data-a="open" data-id="${esc(s.id)}">${needsEffort(s) ? 'Add effort' : 'Edit'}</button></div>`;
+}
+
+/** Is the run import set up in the repo (its workflow found at the last sync)? */
+export const hasImport = (): boolean => svc.store.get<boolean>('importer') === true;
+
+/** The "Import from Garmin" card: on the run screen (`run`) and in Settings (`set`). */
+export function importInner(where: string): string {
+  const intro =
+    where === 'run'
+      ? '<b>Ran with your watch?</b><p class="mute">Runs on Garmin Connect come in by themselves every hour. Just finished one? Import it now instead of typing it.</p>'
+      : '<p class="mute">Runs on Garmin Connect come in through intervals.icu every hour. Import now to get one you just finished. For this button the token needs Actions: Read and write.</p>';
+  return `${intro}<button class="go wide" data-a="import"${st.importing ? ' disabled' : ''}>${st.importing ? 'Importing…' : 'Import from Garmin'}</button>${
+    st.importMsg ? `<p class="smsg${st.importBad ? ' bad' : ''}" role="status">${esc(st.importMsg)}</p>` : ''
+  }${st.importUrl && !st.importing ? `<a class="ghost wide" href="${esc(st.importUrl)}" target="_blank" rel="noopener">Open it on GitHub</a>` : ''}`;
+}
+
+const importCard = (where: 'run' | 'set'): string => `<div class="card imp" id="imp" data-w="${where}">${importInner(where)}</div>`;
+
+/** "From your watch: “Intervals 6x800”, 9.84 km in 46:35." on an imported run being edited. */
+function watchLine(id: string): string {
+  const w = st.S.find((s) => s.id === id)?.watch as { name?: unknown; km?: unknown; sec?: unknown } | undefined;
+  if (!w || typeof w !== 'object') return '';
+  const km = typeof w.km === 'number' && w.km > 0 ? w.km + ' km' : '',
+    sec = typeof w.sec === 'number' && w.sec > 0 ? mmss(w.sec) : '';
+  const what = [typeof w.name === 'string' && w.name ? `“${w.name}”` : '', km && sec ? km + ' in ' + sec : km].filter(Boolean).join(', ');
+  return `<p class="planl">From your watch${what ? ': ' + esc(what) : ''}.</p>`;
 }
 
 function weekRows(wk: string, t: string): string {
@@ -233,6 +262,7 @@ export function vSettings(): string {
 <div class="row2"><button class="go" data-a="ssave">Save</button><button class="ghost" data-a="stest">Test connection</button></div>
 <p id="s-msg" class="smsg" role="status" hidden></p></div>`;
   h += `<h2 class="sec">Sync</h2><div class="card" id="sync-card">${syncCard()}</div>`;
+  if (hasImport()) h += `<h2 class="sec">Runs from your watch</h2>${importCard('set')}`;
   h += `<h2 class="sec">Timers</h2><div class="card" id="tmr-card">${timersCard()}</div>`;
   if (saved) h += `<button class="ghost wide danger" data-a="sforget" data-confirm="1">Remove the token from this phone</button>`;
   h += `<p class="ver">Training tracker ${esc(__APP_VERSION__)}</p></div>`;
@@ -322,6 +352,7 @@ export function vRun(d: RunDraft, minDefault: number): string {
     note = cNext(st.coach, 'Run|' + d.type)?.note;
   return `<header class="ed-h"><div class="wrap"><button class="back" data-a="leave">‹ Back</button><div class="t"><b>Run</b><small>${d.editing ? 'Editing ' + esc(fmtD(d.date)) : 'Pace works out as you type'}</small></div></div></header>
 <div class="wrap pb">
+${d.editing ? watchLine(d.id) : hasImport() ? importCard('run') : ''}
 <div class="lbl">Type</div><div class="chips">${Object.keys(st.coach.runTypes)
     .map((r) => `<button class="chip${r === d.type ? ' on' : ''}" data-a="rtype" data-v="${esc(r)}">${esc(r)}</button>`)
     .join('')}</div>

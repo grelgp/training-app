@@ -21,6 +21,11 @@ export const st = {
   pending: null as (() => void) | null,
   logLimit: 60,
   updateReady: false,
+  /** "Import from Garmin": running, its last message (bad = an error) and a link to the run. */
+  importing: false,
+  importMsg: '',
+  importBad: false,
+  importUrl: '',
 };
 
 export const svc = {

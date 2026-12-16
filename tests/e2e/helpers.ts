@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { FakeGitHub } from '../support/fake-github';
-import { repoFiles } from '../support/fixtures';
+import { importerFile, repoFiles } from '../support/fixtures';
 
 /** Wednesday 16 Dec 2026, 18:00 in Paris. The fixture plan has Gym B, Boxing and an Easy run that day. */
 export const NOW = new Date('2026-12-16T17:00:00.000Z');
@@ -16,9 +16,13 @@ export interface Setup {
 /**
  * Fixed clock, a fake GitHub with the fixture repo behind api.github.com, then the app.
  * `clock: 'fake'` installs a clock that tests move with page.clock (for timers) instead.
+ * `importer` puts the run import's workflow in the repo, so the app offers Import from Garmin.
  */
-export async function setup(page: Page, opts: { connect?: boolean; clock?: 'fixed' | 'fake' } = {}): Promise<Setup> {
-  const gh = new FakeGitHub(repoFiles());
+export async function setup(
+  page: Page,
+  opts: { connect?: boolean; clock?: 'fixed' | 'fake'; importer?: boolean } = {},
+): Promise<Setup> {
+  const gh = new FakeGitHub(opts.importer ? [...repoFiles(), importerFile()] : repoFiles());
   const consoleLines: string[] = [];
   page.on('console', (m) => consoleLines.push(m.text()));
   page.on('pageerror', (e) => consoleLines.push('pageerror: ' + e.message));

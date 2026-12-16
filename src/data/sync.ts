@@ -8,6 +8,7 @@ import { commitMessage, idFromPath, normalizeSession, serializeSession, sessionP
 import type { Session } from '../core/types';
 import { GitHub, GitHubError } from './github';
 import type { FetchFn } from './github';
+import { IMPORT_PATH } from './importer';
 import type { OutboxItem, SessionRec, Settings, Store } from './store';
 
 export type ProblemKind = 'notoken' | 'auth' | 'forbidden' | 'notfound' | 'ratelimit' | 'offline' | 'server' | 'other';
@@ -285,6 +286,9 @@ export class SyncEngine {
     if (!truncated) for (const r of [...st.sessions.values()]) if (!tree.has(r.path) && !fresh(r)) await st.delRec(r.id);
     for (const p of Object.keys(bad)) if (!tree.has(p)) delete bad[p];
     await st.set('badFiles', bad);
+    // "Import from Garmin" shows only when the repo has the import workflow.
+    const importer = tree.has(IMPORT_PATH);
+    if (!truncated && st.get<boolean>('importer') !== importer) await st.set('importer', importer);
     await this.pullCoach(gh, tree.get('coach.json'));
   }
 
@@ -332,9 +336,10 @@ export async function testConnection(
     const { entries } = await gh.tree();
     const n = entries.filter((e) => SESSION_RE.test(e.path)).length;
     const coach = entries.some((e) => e.path === 'coach.json');
+    const importer = entries.some((e) => e.path === IMPORT_PATH);
     return {
       ok: true,
-      text: `Connected to ${info.fullName || s.owner + '/' + s.repo} · ${n} session file${n === 1 ? '' : 's'} · ${coach ? 'coach.json found' : 'no coach.json yet'}`,
+      text: `Connected to ${info.fullName || s.owner + '/' + s.repo} · ${n} session file${n === 1 ? '' : 's'} · ${coach ? 'coach.json found' : 'no coach.json yet'}${importer ? ' · run import set up' : ''}`,
       warn: info.private
         ? undefined
         : 'This repo is public, so anyone can read your training log. Make it private in its GitHub settings.',
