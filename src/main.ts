@@ -30,22 +30,44 @@ import type { Draft, GymDraft, QuickDraft, RunDraft } from './core/draft';
 import { lab, mmss } from './core/format';
 import { exportText } from './core/progress';
 import { boxingSession, gymSession, quickSession, runSession } from './core/save';
+import {
+  REST_LINGER,
+  SWITCH,
+  adjustRest,
+  dueCue,
+  heldSec,
+  holdAt,
+  holdCues,
+  holdEnd,
+  newHold,
+  recordHold,
+  restAt,
+  restCues,
+  restIndex,
+  skipReady,
+  startRest,
+  untickRest,
+} from './core/timer';
+import type { Hold, HoldState } from './core/timer';
 import type { Session } from './core/types';
 import { esc, newId } from './core/util';
 import { Store } from './data/store';
 import type { Settings } from './data/store';
 import { NEEDS_USER, SyncEngine, testConnection } from './data/sync';
+import { cue, keepAwake, primeAudio } from './ui/alerts';
 import { initNav, layers, navTo } from './ui/nav';
 import type { Layer } from './ui/nav';
-import { ctx, isMain, st, svc } from './ui/state';
+import { ctx, isMain, prefs, st, svc } from './ui/state';
 import type { MainView, View } from './ui/state';
 import {
   conflictHtml,
   exsHtml,
   finishHtml,
+  holdHtml,
   paceHtml,
   quickHtml,
   syncCard,
+  timersCard,
   vEdit,
   vEx,
   vLog,
@@ -141,6 +163,7 @@ function clearDraft(): void {
   draftDirty = false;
   // Queued after any write in flight, so it always wins.
   svc.store.del('draft').catch(storageError);
+  syncTicker();
 }
 
 // Painting
@@ -175,6 +198,7 @@ function paint(): void {
     paintCount();
     tickClock();
   }
+  paintRest();
   paintNote();
 }
 
@@ -240,7 +264,7 @@ function paintCount(): void {
   }
 }
 
-/** Sticky header: elapsed time and rest since the last tick. */
+/** Sticky header: elapsed time, and rest since the last tick unless the rest panel shows it. */
 function tickClock(): void {
   const d = gymDraft();
   if (st.view !== 'edit' || !d || d.editing) return;
@@ -249,7 +273,173 @@ function tickClock(): void {
   const now = Date.now(),
     el = d.start ? Math.floor((now - d.start) / 60000) : 0,
     r = d.lastTick ? (now - d.lastTick) / 1000 : -1;
-  c.textContent = el + ' min' + (r >= 0 && r < 1800 ? ' · rest ' + mmss(r) : '');
+  c.textContent = el + ' min' + (!d.rest && r >= 0 && r < 1800 ? ' · rest ' + mmss(r) : '');
+}
+
+// Timers: the rest countdown after a ticked set (kept in the draft) and the hold timer for timed
+// sets (in memory). One 250 ms clock runs while either is on.
+
+let hold: Hold | null = null;
+let ticker: ReturnType<typeof setInterval> | undefined;
+/** Time of the last clock tick: cues between it and now are played. */
+let lastCheck = 0;
+
+const setText = (el: Element | null | undefined, t: string): void => {
+  if (el && el.textContent !== t) el.textContent = t;
+};
+
+/** The rest panel on the workout screen and the rest line on Today's resume card. */
+function paintRest(now: number = Date.now()): void {
+  const d = gymDraft(),
+    r = d?.rest ?? null,
+    v = r ? restAt(r, now) : null,
+    el = $('#rest'),
+    line = $('#rrest');
+  document.body.classList.toggle('resting', !!r);
+  const time = v ? (v.over ? '+' + mmss(Math.floor(-v.left)) : mmss(Math.ceil(v.left))) : '';
+  if (line) {
+    line.hidden = !r;
+    setText(line, r && v ? (v.over ? 'Rest over · ' : 'Rest ' + time + ' · ') + r.name : '');
+  }
+  if (!el) return;
+  el.hidden = !r;
+  if (!r || !v) return;
+  el.classList.toggle('over', v.over);
+  setText(el.querySelector('small'), (v.over ? 'Rest over · ' : 'Rest · ') + r.name);
+  setText(el.querySelector('b'), time);
+  el.querySelectorAll<HTMLElement>('[data-a="radj"]').forEach((b) => (b.hidden = v.over));
+  setText(el.querySelector('[data-a="rskip"]'), v.over ? 'OK' : 'Skip');
+  const bar = el.querySelector<HTMLElement>('.rbar i');
+  if (bar) bar.style.transform = `scaleX(${v.frac})`;
+}
+
+function holdNote(h: Hold, s: HoldState): string {
+  if (h.sides === 2) return s.phase === 'switch' ? 'Second side next' : s.side === 1 ? 'First side' : 'Second side';
+  if (h.mode === 'down') return 'Stops by itself at 0:00';
+  if (h.goal && s.phase === 'hold' && s.held >= h.goal) return 'Past your goal: keep going';
+  return (h.goal ? 'Goal ' + h.goal + ' s · ' : '') + 'Tap Stop when you end the hold';
+}
+
+function paintHold(now: number = Date.now()): void {
+  const h = hold,
+    el = $('#hold');
+  if (!h || !el) return;
+  const s = holdAt(h, now),
+    lead = s.phase === 'ready' || s.phase === 'switch';
+  el.className = 'hold ph-' + s.phase;
+  setText(el.querySelector('.hp'), s.phase === 'ready' ? 'Get ready' : s.phase === 'switch' ? 'Switch sides' : 'Hold');
+  const t = lead ? String(Math.ceil(s.left)) : mmss(h.mode === 'up' ? Math.floor(s.held) : Math.ceil(s.left)),
+    dg = el.querySelector('.hd');
+  setText(dg, t);
+  dg?.classList.toggle('long', t.length > 5);
+  const bar = el.querySelector<HTMLElement>('.hbar');
+  if (bar) {
+    bar.hidden = !lead && !h.goal;
+    const f = lead ? 1 - s.left / (s.phase === 'ready' ? h.ready : SWITCH) : h.goal ? Math.min(1, s.held / h.goal) : 0;
+    (bar.firstElementChild as HTMLElement).style.transform = `scaleX(${f})`;
+  }
+  setText(el.querySelector('.hn'), holdNote(h, s));
+  const b = el.querySelector<HTMLElement>('.go');
+  if (b) {
+    b.dataset.a = lead ? 'hgo' : 'hstop';
+    setText(b, lead ? 'Start now' : 'Stop');
+  }
+}
+
+/** Every 250 ms while a timer is on: cues, the end of a hold, a rest that is long over, painting. */
+function tickTimers(): void {
+  const now = Date.now(),
+    prev = lastCheck,
+    sound = prefs().sound,
+    d = gymDraft();
+  lastCheck = now;
+  if (hold) {
+    const k = dueCue(holdCues(hold), prev, now);
+    if (k) cue(k, sound);
+    if (holdAt(hold, now).phase === 'done') endHold(hold.goal, holdEnd(hold));
+    else paintHold(now);
+  } else if (d?.rest) {
+    const k = dueCue(restCues(d.rest), prev, now);
+    if (k) cue(k, sound);
+    if (now - d.rest.end > REST_LINGER * 1000) {
+      d.rest = null;
+      keepDraft();
+    }
+  }
+  paintRest(now);
+  syncTicker();
+}
+
+/** Run the clock only while a timer is on, and keep the screen on while one counts down. */
+function syncTicker(): void {
+  const r = gymDraft()?.rest,
+    on = !!hold || !!r;
+  if (on && !ticker) {
+    lastCheck = Date.now();
+    ticker = setInterval(tickTimers, 250);
+  } else if (!on && ticker) {
+    clearInterval(ticker);
+    ticker = undefined;
+  }
+  keepAwake(!!hold || (!!r && Date.now() < r.end));
+}
+
+/** After a set is ticked: start its rest, or clear the last one when rest timers are off. */
+function restAfter(d: GymDraft, i: number, j: number): void {
+  const p = prefs();
+  if (!p.rest) d.rest = null;
+  else if (startRest(d, i, j, d.lastTick || Date.now()) && p.sound) primeAudio();
+}
+
+function openHold(i: number, j: number): void {
+  const d = gymDraft(),
+    e = d?.ex[i];
+  if (!d || !e || d.editing || hold || !e.sets[j] || e.sets[j].done) return;
+  const now = Date.now();
+  hold = newHold(e, i, j, now, prefs().ready);
+  // Starting a set ends the rest.
+  if (d.rest) {
+    d.rest = null;
+    keepDraft();
+  }
+  if (prefs().sound) primeAudio();
+  hideToast();
+  const el = $('#hold') as HTMLElement;
+  el.innerHTML = holdHtml(hold, e);
+  el.hidden = false;
+  navTo([...layers(), 'hold']);
+  lastCheck = now;
+  paintHold(now);
+  paintRest(now);
+  syncTicker();
+  el.querySelector<HTMLElement>('.go')?.focus();
+}
+
+function closeHoldUI(): void {
+  hold = null;
+  const el = $('#hold') as HTMLElement;
+  el.hidden = true;
+  el.innerHTML = '';
+  syncTicker();
+}
+
+function closeHold(): void {
+  if (!hold) return;
+  closeHoldUI();
+  const l = layers();
+  if (l[l.length - 1] === 'hold') navTo(l.slice(0, -1));
+}
+
+/** A hold that ended or was stopped: its time goes in the set, which is ticked, and the rest starts. */
+function endHold(sec: number, at: number): void {
+  const h = hold,
+    d = gymDraft();
+  closeHold();
+  if (!h || !d || !recordHold(d, h, sec, at, prefs().rest)) return;
+  keepDraft();
+  paintEx(h.i);
+  paintRest();
+  syncTicker();
 }
 
 let toastT: ReturnType<typeof setTimeout> | undefined;
@@ -328,6 +518,7 @@ function closeSheet(): void {
 
 function onBack(layer: Layer): void {
   if (layer === 'sheet') closeSheetUI();
+  else if (layer === 'hold') closeHoldUI();
   else if (layer === 'screen') go(st.prevView);
   else go('today');
 }
@@ -615,14 +806,59 @@ document.addEventListener('click', (e) => {
     case 'leave':
       leaveScreen();
       break;
-    case 'tick':
-      if (!g) break;
+    case 'tick': {
+      if (!g || !ex) break;
+      const was = !!ex.sets[j]?.done;
       if (!tick(g, i, j)) {
         paintEx(i);
         $('#v-' + i + '-' + j)?.focus();
-      } else paintEx(i);
+      } else {
+        const done = !!ex.sets[j]?.done;
+        if (done && !was) restAfter(g, i, j);
+        else if (was && !done) untickRest(g, i, j);
+        paintEx(i);
+      }
       keepDraft();
+      paintRest();
+      syncTicker();
       break;
+    }
+    case 'hold':
+      openHold(i, j);
+      break;
+    case 'hgo':
+      if (hold) {
+        skipReady(hold, Date.now());
+        cue('go', prefs().sound);
+        lastCheck = Date.now();
+        paintHold();
+      }
+      break;
+    case 'hstop': {
+      // Under a second in: the second tap of a double tap on Start now. Cancel is for cancelling.
+      const now = Date.now(),
+        sec = hold ? heldSec(hold, now) : 0;
+      if (sec >= 1) endHold(sec, now);
+      break;
+    }
+    case 'hcancel':
+      closeHold();
+      break;
+    case 'radj':
+    case 'rskip': {
+      const d = gymDraft(),
+        r = d?.rest;
+      if (!d || !r) break;
+      if (a === 'rskip') d.rest = null;
+      else {
+        adjustRest(d, Number(v), Date.now());
+        paintEx(restIndex(d, r));
+      }
+      keepDraft();
+      paintRest();
+      syncTicker();
+      break;
+    }
     case 'all': {
       if (!g || !ex) break;
       let miss = -1;
@@ -796,6 +1032,19 @@ document.addEventListener('click', (e) => {
     case 'reload':
       void updateSW?.(true);
       break;
+    case 'pref': {
+      const k = b.dataset.k,
+        p = prefs();
+      if (k === 'rest' || k === 'sound') p[k] = !p[k];
+      else if (k === 'ready') p.ready = Number(v);
+      else break;
+      svc.store.set('timers', p).catch(storageError);
+      const c = $('#tmr-card');
+      if (c) c.innerHTML = timersCard();
+      // A beep to hear the volume.
+      if (k === 'sound' && p.sound) cue('tick', true);
+      break;
+    }
   }
 });
 
@@ -841,6 +1090,10 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && hold) {
+    closeHold();
+    return;
+  }
   if (e.key === 'Escape' && sheetOpen()) {
     closeSheet();
     return;
@@ -892,6 +1145,7 @@ async function boot(): Promise<void> {
   refresh();
   initNav(onBack);
   paint();
+  syncTicker();
   void navigator.storage?.persist?.().catch(() => false);
   void svc.sync.run();
   setInterval(tickClock, 1000);
@@ -903,6 +1157,8 @@ async function boot(): Promise<void> {
   addEventListener('offline', () => void svc.sync.run());
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
+      // Timers were asleep with the phone: catch up, and ask again to keep the screen on.
+      if (hold || gymDraft()?.rest) tickTimers();
       void svc.sync.run();
       if (st.view === 'today' || st.view === 'log' || st.view === 'stats') paint();
     }

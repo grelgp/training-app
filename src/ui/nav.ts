@@ -1,9 +1,9 @@
-// Android back button / gesture: every sheet, workout screen and non-Today tab is a history
-// entry, so Back closes the sheet, leaves the workout screen (the draft stays) or returns to
-// Today, and only quits the app from Today. History entries only carry their depth; the layer
-// kinds live here.
+// Android back button / gesture: every sheet, hold timer, workout screen and non-Today tab is a
+// history entry, so Back closes the sheet or the hold timer, leaves the workout screen (the draft
+// stays) or returns to Today, and only quits the app from Today. History entries only carry their
+// depth; the layer kinds live here.
 
-export type Layer = 'tab' | 'screen' | 'sheet';
+export type Layer = 'tab' | 'screen' | 'sheet' | 'hold';
 
 const stack: Layer[] = [];
 let pendingPops = 0;
