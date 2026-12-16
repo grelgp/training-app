@@ -1,4 +1,5 @@
 import { EMPTY_COACH } from '../core/coach';
+import { READY, READY_CHOICES } from '../core/timer';
 import type { Ctx, Draft, QuickDraft } from '../core/draft';
 import type { Coach, Session } from '../core/types';
 import type { Store } from '../data/store';
@@ -28,5 +29,21 @@ export const svc = {
 };
 
 export const ctx = (): Ctx => ({ coach: st.coach, S: st.S, draftId: st.draft?.id ?? null });
+
+/** Timer settings, kept on this phone. */
+export interface TimerPrefs {
+  /** Start a rest timer when a set is ticked. */
+  rest: boolean;
+  /** Beep, not only vibrate. */
+  sound: boolean;
+  /** Get-ready seconds before a hold. */
+  ready: number;
+}
+
+export function prefs(): TimerPrefs {
+  const p = { rest: true, sound: true, ready: READY, ...svc.store.get<Partial<TimerPrefs>>('timers') };
+  if (!READY_CHOICES.includes(p.ready)) p.ready = READY;
+  return p;
+}
 
 export const isMain = (v: View): v is MainView => v !== 'edit' && v !== 'run';

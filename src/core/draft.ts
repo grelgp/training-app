@@ -7,6 +7,7 @@ import { lab, mmss, setsLine } from './format';
 import { newId, num, pad, r1 } from './util';
 import { UNITS } from './types';
 import type { Coach, ExDef, ExRec, Session, Unit } from './types';
+import type { Rest } from './timer';
 
 export interface DSet {
   kg: string;
@@ -22,6 +23,8 @@ export interface DEx {
   unit: Unit;
   target: string;
   rest: string;
+  /** Rest length in seconds once changed with − and + during the workout. */
+  restSec?: number;
   last: string;
   tip: string;
   sets: DSet[];
@@ -45,6 +48,8 @@ export interface GymDraft extends DraftBase {
   kind: 'gym' | 'cal';
   tpl: string;
   ex: DEx[];
+  /** The rest countdown since the last ticked set. */
+  rest?: Rest | null;
 }
 
 export interface RunDraft extends DraftBase {

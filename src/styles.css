@@ -154,3 +154,53 @@ body[data-view=edit] nav,body[data-view=run] nav{display:none}
 .big{display:block;font:700 26px/1.1 var(--fc)}
 #sync-card .mute{margin:6px 0 0}
 .ver{color:var(--mute);font-size:13px;text-align:center;margin:28px 0 8px}
+
+/* Timers. A timed set row has a ▶ column; the rest panel sits on top of the workout bar; the
+   hold timer covers the screen with digits big enough to read from a handstand. */
+.sh.tm,.set.tm{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 52px 52px}
+.tk[data-a=hold]{color:var(--ink);font-size:18px}
+#rrest:not([hidden]){display:block;margin-top:2px}
+.restp{margin:-10px 0 10px;border-bottom:1px solid var(--line)}
+.restp .wrap{gap:8px;min-height:56px}
+.restp .t{flex:1}
+.restp small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.restp b{display:block;font:700 30px/1.05 var(--fc);font-variant-numeric:tabular-nums}
+.restp .sm{padding:0 10px}
+.rbar{height:4px;background:var(--soft);overflow:hidden}
+.rbar i,.hbar i{display:block;height:100%;background:var(--red);transform-origin:0 50%;transform:scaleX(0);transition:transform .25s linear}
+.restp.over{background:var(--red);border-color:var(--red);color:#fff}
+.restp.over small{color:inherit}
+.restp.over .rbar i{background:#fff}
+.restp.over .sm{background:#fff;border-color:#fff;color:#a32f19}
+body[data-view=edit].resting{padding-bottom:calc(156px + env(safe-area-inset-bottom,0px))}
+body[data-view=edit].resting .toast{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+.hold{position:fixed;inset:0;z-index:11;overflow:auto;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);text-align:center;padding:24px 0 calc(24px + env(safe-area-inset-bottom,0px))}
+.hold[hidden]{display:none}
+/* Auto margins centre it and, unlike justify-content, never cut off the top in landscape. */
+.hold .wrap{width:100%;margin:auto}
+.hold h2{font-size:34px}
+.hs{margin:6px 0 0;color:var(--mute);font-weight:600}
+.hp{margin:32px 0 0;font:700 24px/1 var(--fc);letter-spacing:.06em;text-transform:uppercase}
+.hd{font:700 min(34vw,30vh,210px)/1 var(--fc);font-variant-numeric:tabular-nums;white-space:nowrap;margin:6px 0 14px}
+.hd.long{font-size:min(19vw,20vh,120px)}
+.hbar{height:10px;border-radius:10px;background:var(--soft);overflow:hidden}
+.hn{min-height:1.45em;margin:12px 0 0;font-weight:600}
+.hold .row2{margin-top:32px}
+.hold .row2 button{min-height:58px;font-size:18px}
+@media (max-height:480px){.hold{padding-block:12px}.hp{margin-top:12px}.hold .row2{margin-top:14px}}
+.hold.ph-hold{background:var(--band);color:#fff}
+.hold.ph-hold .hs{color:rgb(255 255 255/.85)}
+.hold.ph-hold .hbar{background:rgb(255 255 255/.25)}
+.hold.ph-hold .hbar i{background:#fff}
+.hold.ph-hold .go{background:#fff;color:#a32f19}
+.hold.ph-hold .ghost{border-color:rgb(255 255 255/.55)}
+.tg{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left}
+.tg:first-child{border-top:0;padding-top:0}
+.tg>span{flex:1}
+.tg b,.tg small{display:block}
+.tg b{font-weight:600}
+.tg i{flex:none;position:relative;width:46px;height:28px;border-radius:999px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line);transition:background .15s}
+.tg i::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--panel);box-shadow:0 1px 2px rgb(0 0 0/.3);transition:transform .15s}
+.tg[aria-checked=true] i{background:var(--red);box-shadow:none}
+.tg[aria-checked=true] i::after{background:#fff;transform:translateX(18px)}
+.tsep{border-top:1px solid var(--line);margin-top:0;padding-top:14px}
