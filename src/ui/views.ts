@@ -1,7 +1,7 @@
 // Screens as HTML strings, ported from the prototype (vToday, vLog, vStats, vEdit, vRun…).
 // Every value from data goes through esc().
 
-import { cNext, pkind, planFor } from '../core/coach';
+import { cNext, pkind, planFor, profileText } from '../core/coach';
 import { addDays, fmtD, monday, today } from '../core/dates';
 import { EXTRA, counts, paceInfo } from '../core/draft';
 import type { DEx, GymDraft, QuickDraft, RunDraft } from '../core/draft';
@@ -244,6 +244,8 @@ export function syncCard(): string {
   if (f) lines.push(`${f === 1 ? 'One change' : f + ' changes'} could not be saved to GitHub yet. ${f === 1 ? 'It stays' : 'They stay'} on this phone and sync will retry.`);
   if (sy.lastOk)
     lines.push('Last synced ' + new Date(sy.lastOk).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '.');
+  const pr = st.hasCoach ? profileText(st.coach.profile) : '';
+  if (pr) lines.push('Profile in coach.json: ' + pr + '.');
   if (st.hasCoach && st.coach.updated) lines.push('Plan in coach.json updated ' + fmtD(st.coach.updated, { day: 'numeric', month: 'short', year: 'numeric' }) + '.');
   const w = sy.coachWarning;
   return `<b class="big">${esc(sy.status())}</b>${lines.map((l) => `<p class="mute">${esc(l)}</p>`).join('')}${w ? `<p class="warn">${esc(w)}</p>` : ''}<button class="go wide" data-a="syncnow">Sync now</button>`;

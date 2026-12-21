@@ -93,6 +93,13 @@ export interface Next {
   note?: string;
 }
 
+/** The athlete, from coach.json's profile: each field only when it is a positive number. */
+export interface Profile {
+  age?: number;
+  heightCm?: number;
+  weightKg?: number;
+}
+
 export interface Coach {
   msg: string;
   updated: string;
@@ -105,4 +112,5 @@ export interface Coach {
   runTypes: Record<string, RunType>;
   goals: Goal[];
   next: Record<string, Next>;
+  profile: Profile;
 }
