@@ -173,7 +173,9 @@ export function restCues(r: Rest): Cue[] {
 
 // Holds
 
-const PER_SIDE = /\/\s*(?:side|leg|arm|hand)|\b(?:each|per)\s+(?:side|leg|arm|hand)/i;
+/** "30/side", "8 per leg", and in French "30/côté", "8 par jambe". */
+const PER_SIDE =
+  /\/\s*(?:side|leg|arm|hand|côté|jambe|bras|main)|\b(?:each|per)\s+(?:side|leg|arm|hand)|\b(?:par|chaque)\s+(?:côté|jambe|bras|main)/i;
 
 /**
  * The hold timer for set j: a countdown from the set's time, typed or hinted, run once per side

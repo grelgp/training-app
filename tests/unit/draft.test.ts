@@ -8,6 +8,7 @@ import {
   counts,
   cycleUnit,
   draftFrom,
+  extraNames,
   guessUnit,
   mkEx,
   paceInfo,
@@ -137,6 +138,32 @@ describe('hint priority', () => {
     expect(guessUnit('Sled push')).toBe('m');
     expect(guessUnit('Dead hang')).toBe('sec');
     expect(guessUnit('Dip')).toBe('reps');
+  });
+
+  it('guesses units from French names too', () => {
+    expect(guessUnit('Gainage')).toBe('sec');
+    expect(guessUnit('Suspension passive')).toBe('sec');
+    expect(guessUnit('Équilibre sur les mains')).toBe('sec');
+    expect(guessUnit('Rotation externe isométrique')).toBe('sec');
+    expect(guessUnit('Inclinaison planche')).toBe('sec');
+    expect(guessUnit('Pompes pseudo-planche')).toBe('reps');
+    expect(guessUnit('Pompes en équilibre')).toBe('reps');
+    expect(guessUnit('Marche du fermier')).toBe('m');
+    expect(guessUnit('Traîneau poussé')).toBe('m');
+    expect(guessUnit('Fentes marchées')).toBe('reps');
+    expect(guessUnit('Tractions')).toBe('reps');
+  });
+
+  it('suggests exercise names in the app language', () => {
+    try {
+      setLang('fr');
+      expect(extraNames()).toContain('Tractions');
+      expect(extraNames()).not.toContain('Pull-up');
+      setLang('en');
+      expect(extraNames()).toContain('Pull-up');
+    } finally {
+      setLang('en');
+    }
   });
 });
 

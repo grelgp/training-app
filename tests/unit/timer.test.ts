@@ -190,6 +190,10 @@ describe('hold timer', () => {
     expect(newHold(ex('3 × 25–40/side', '', '30'), 0, 0, T)).toMatchObject({ mode: 'down', goal: 30, sides: 2 });
     expect(newHold(ex('3 × 20 each side', '', '20'), 0, 0, T).sides).toBe(2);
     expect(newHold(ex('3 × 8/leg', '', '8'), 0, 0, T).sides).toBe(2);
+    expect(newHold(ex('3 × 30–45/côté', '', '30'), 0, 0, T).sides).toBe(2);
+    expect(newHold(ex('3 × 8/jambe', '', '8'), 0, 0, T).sides).toBe(2);
+    expect(newHold(ex('3 × 20 par côté', '', '20'), 0, 0, T).sides).toBe(2);
+    expect(newHold(ex('3 × 30', '', '30'), 0, 0, T).sides).toBe(1);
     expect(newHold(ex('3 × 25–40', '', '30'), 0, 0, T).sides).toBe(1);
   });
 

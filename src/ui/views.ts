@@ -3,7 +3,7 @@
 
 import { cNext, pkind, planFor, profileText } from '../core/coach';
 import { addDays, fmtD, monday, today } from '../core/dates';
-import { EXTRA, counts, paceInfo } from '../core/draft';
+import { counts, extraNames, paceInfo } from '../core/draft';
 import type { DEx, GymDraft, QuickDraft, RunDraft } from '../core/draft';
 import { bw, fmtMin, fmtSet, kindName, lab, mmss, restTxt, runLabel, runName, summary, title, unitName } from '../core/format';
 import { LANGS, LANG_NAMES, dec, lang, locale, pl, tr } from '../core/i18n';
@@ -51,7 +51,7 @@ function tiles(): [string, Kind, string][] {
     .map(([n, x]): [string, Kind, string] => [
       n,
       x.kind,
-      (x.sub.split(',')[0] ?? '').trim() || (x.kind === 'cal' ? 'Calisthenics' : tr('Gym', 'Muscu')),
+      (x.sub.split(',')[0] ?? '').trim() || (x.kind === 'cal' ? tr('Calisthenics', 'Callisthénie') : tr('Gym', 'Muscu')),
     ]);
   return [
     ...t,
@@ -442,7 +442,7 @@ export function vEdit(d: GymDraft): string {
   const names = [
     ...new Set([
       ...Object.values(st.coach.templates).flatMap((t) => t.ex.map((e) => e[0])),
-      ...EXTRA,
+      ...extraNames(),
       ...st.S.flatMap((s) => (s.ex || []).map((e) => e.name)),
     ]),
   ].sort();

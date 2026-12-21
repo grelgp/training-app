@@ -4,7 +4,7 @@
 import { cNext, tplEx } from './coach';
 import { today, fmtD } from './dates';
 import { lab, mmss, setsLine } from './format';
-import { tr } from './i18n';
+import { lang, tr } from './i18n';
 import { newId, num, pad, r1 } from './util';
 import { UNITS } from './types';
 import type { Coach, ExDef, ExRec, Session, Unit } from './types';
@@ -89,8 +89,8 @@ export interface Ctx {
   draftId?: string | null;
 }
 
-/** Extra names for the add-exercise autocomplete. */
-export const EXTRA = [
+/** Extra names for the add-exercise autocomplete, in the app's language. */
+const EXTRA_EN = [
   'Pull-up',
   'Weighted pull-up',
   'Muscle-up',
@@ -106,9 +106,31 @@ export const EXTRA = [
   'Dead hang',
   'Ab wheel',
 ];
+const EXTRA_FR = [
+  'Tractions',
+  'Tractions lestées',
+  'Muscle-up',
+  'Dips',
+  'Dips lestés',
+  'Pompes',
+  'Pompes lestées',
+  'Développé militaire',
+  'Hip thrust',
+  'Fentes marchées',
+  'Gainage',
+  'L-sit',
+  'Suspension passive',
+  'Roue abdominale',
+];
+export const extraNames = (): string[] => (lang() === 'fr' ? EXTRA_FR : EXTRA_EN);
 
+/** The unit of an exercise new to this phone, from its name, in English or French. */
 export const guessUnit = (n: string): Unit =>
-  /hold|plank|l-sit|lean|\bhang\b|handstand(?!.*(push|hspu))/i.test(n) ? 'sec' : /carry|sled/i.test(n) ? 'm' : 'reps';
+  /hold|plank|l-sit|lean|\bhang\b|handstand(?!.*(push|hspu))|gainage|suspension|isométri|tenue|^(?!.*pompe).*(?:équilibre|planche)/i.test(n)
+    ? 'sec'
+    : /carry|sled|fermier|traîneau|portage/i.test(n)
+      ? 'm'
+      : 'reps';
 
 interface Prev {
   s: Session;

@@ -119,7 +119,7 @@ Each exercise is `[name, sets, target, rest, unit]`. The unit is optional: `reps
 The rest sets the rest timer, so start it with a time: `2'`, `90"`, `1'30"`, `1:30`, `2 min`,
 `45 s`, or a range such as `2–3'` (the timer uses the lower end). Text after the time is fine
 (`2' · heavy day`). A rest without a time (`superset with Dip`, `other side straight away`) starts
-no timer. Put `/side` in the target of a timed exercise held on each side (`30/side`), and
+no timer. Put `/side` (or `/côté`) in the target of a timed exercise held on each side (`30/side`, `30/côté`), and
 `max` in the target of a hold to the limit.
 
 ## Timers
