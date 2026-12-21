@@ -3,6 +3,7 @@
   "updated": "2026-12-14",
   "msg": "Test week: squat day moved to Wednesday, so Thursday is easy.",
   "targets": { "run": 2, "gym": 2, "cal": 1, "box": 3 },
+  "profile": { "age": 31, "heightCm": 168, "weightKg": 62.5 },
   "planDefault": [
     [{ "t": "Gym A" }, { "t": "Boxing" }],
     [{ "t": "Run", "r": "Intervals" }],

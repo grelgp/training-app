@@ -1,5 +1,6 @@
 // Progress screen numbers and "Copy log as text" (ported from vStats and exportText).
 
+import { profileText } from './coach';
 import { addDays, fmtD, monday } from './dates';
 import { e1rm, fmtSet, mmss, runLine, setsLine, title } from './format';
 import { kgS, lcFirst } from './util';
@@ -177,6 +178,8 @@ export function exportText(c: Coach, S: Session[], todayStr: string): string {
     `Training log · exported ${fmtD(todayStr, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} · ${S.length} sessions, newest first`,
     'Plan: ' + plan,
   ];
+  const pr = profileText(c.profile);
+  if (pr) L.push('Profile: ' + pr);
   if (c.goals.length) L.push('Goals: ' + c.goals.map(goalText).join(' · '));
   L.push('Format: kg×reps, "×3" = 3 identical sets, BW = bodyweight, +kg = added weight, RPE = effort 1–10');
   let wk = '';

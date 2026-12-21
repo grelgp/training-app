@@ -1,7 +1,7 @@
 import { dow, monday } from './dates';
 import { isObj, toNum, toStr } from './util';
 import { TARGET_KINDS, UNITS } from './types';
-import type { Coach, ExDef, Goal, GoalType, Kind, Next, PlanItem, RunType, Template, Unit } from './types';
+import type { Coach, ExDef, Goal, GoalType, Kind, Next, PlanItem, Profile, RunType, Template, Unit } from './types';
 
 const FREE: Template = { kind: 'gym', sub: 'Add your own exercises', ex: [] };
 
@@ -77,6 +77,21 @@ function next(x: unknown): Next | null {
   return n;
 }
 
+function profile(x: unknown): Profile {
+  const p: Profile = {};
+  if (isObj(x))
+    for (const k of ['age', 'heightCm', 'weightKg'] as const) {
+      const n = toNum(x[k]);
+      if (n !== undefined && n > 0) p[k] = n;
+    }
+  return p;
+}
+
+/** The profile in a few words, `31 y · 168 cm · 62.5 kg`, or '' when there is none. */
+export function profileText(p: Profile): string {
+  return [p.age && p.age + ' y', p.heightCm && p.heightCm + ' cm', p.weightKg && p.weightKg + ' kg'].filter(Boolean).join(' · ');
+}
+
 function entries<T>(x: unknown, f: (v: unknown) => T | null): Record<string, T> {
   const out: Record<string, T> = {};
   if (isObj(x))
@@ -115,6 +130,7 @@ export function normalizeCoach(raw: unknown): Coach {
     runTypes: Object.keys(runTypes).length ? runTypes : { ...DEFAULT_RUN_TYPES },
     goals: Array.isArray(o.goals) ? o.goals.map(goal).filter((g): g is Goal => !!g) : [],
     next: entries(o.next, next),
+    profile: profile(o.profile),
   };
 }
 

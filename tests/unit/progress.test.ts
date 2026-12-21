@@ -53,6 +53,7 @@ describe('progress', () => {
       [
         'Training log · exported Wed, 16 Dec 2026 · 6 sessions, newest first',
         'Plan: Mon Gym A + Boxing · Tue Intervals run · Wed Gym B + Boxing · Thu Easy run + Cal push · Fri Boxing · Sat Tempo run · Sun rest',
+        'Profile: 31 y · 168 cm · 62.5 kg',
         'Goals: 5 km test under 22:30 · Bench press 80 kg · Muscle-up · Dips · Wall handstand 60 s',
         'Format: kg×reps, "×3" = 3 identical sets, BW = bodyweight, +kg = added weight, RPE = effort 1–10',
         '',

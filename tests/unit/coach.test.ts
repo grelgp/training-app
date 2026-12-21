@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_COACH, normalizeCoach, okP, parseCoach, pkind, planFor } from '../../src/core/coach';
+import { EMPTY_COACH, normalizeCoach, okP, parseCoach, pkind, planFor, profileText } from '../../src/core/coach';
 import { coachText, fixtureCoach } from '../support/fixtures';
 
 const names = (items: { t: string; r?: string }[]) => items.map((p) => p.r || p.t);
@@ -55,6 +55,15 @@ describe('reading coach.json', () => {
     expect(c.runTypes.Easy).toEqual({ plan: '40 min at 5:30–6:00 /km.', lo: 330, hi: 360, min: 45, easy: true });
     expect(c.goals.map((g) => g.type)).toEqual(['runBest', 'e1rm', 'maxReps', 'maxReps', 'maxSec']);
     expect(c.next['Gym A|Bench press']).toEqual({ sets: 4, kg: 52.5, reps: 5, note: 'Add 2.5 kg, keep 5 reps.' });
+    expect(c.profile).toEqual({ age: 31, heightCm: 168, weightKg: 62.5 });
+    expect(profileText(c.profile)).toBe('31 y · 168 cm · 62.5 kg');
+  });
+
+  it('keeps only the profile fields that are positive numbers', () => {
+    const c = normalizeCoach({ profile: { age: '40', heightCm: 0, weightKg: 'heavy', shoe: 42 } });
+    expect(c.profile).toEqual({ age: 40 });
+    expect(profileText(c.profile)).toBe('40 y');
+    expect(profileText(normalizeCoach({}).profile)).toBe('');
   });
 
   it('rejects files that are not one JSON object', () => {
