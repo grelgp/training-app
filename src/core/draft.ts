@@ -4,7 +4,7 @@
 import { cNext, tplEx } from './coach';
 import { today, fmtD } from './dates';
 import { lab, mmss, setsLine } from './format';
-import { lang, tr } from './i18n';
+import { dec, lang, tr } from './i18n';
 import { newId, num, pad, r1 } from './util';
 import { UNITS } from './types';
 import type { Coach, ExDef, ExRec, Session, Unit } from './types';
@@ -178,7 +178,7 @@ export function mkEx(c: Ctx, name: string, def: ExDef | null, tpl: string): DEx 
     sets.push({
       kg: '',
       v: '',
-      hk: n && n.kg && n.kg > 0 ? String(n.kg) : ps && ps.kg && ps.kg > 0 ? String(ps.kg) : '',
+      hk: n && n.kg && n.kg > 0 ? dec(n.kg) : ps && ps.kg && ps.kg > 0 ? dec(ps.kg) : '',
       hv:
         n && n.reps && n.reps > 0
           ? String(n.reps)
@@ -315,7 +315,7 @@ export function draftFrom(c: Ctx, s: Session): Draft {
         last: '',
         tip: '',
         sets: (e.sets || []).map((x) => ({
-          kg: x.kg && x.kg > 0 ? String(x.kg) : '',
+          kg: x.kg && x.kg > 0 ? dec(x.kg) : '',
           v: x[u] != null ? String(x[u]) : '',
           hk: '',
           hv: '',
@@ -386,7 +386,7 @@ export function bump(e: DEx): void {
   for (const s of e.sets)
     if (!s.done) {
       const x = num(s.kg !== '' ? s.kg : s.hk);
-      s.kg = String(r1((x > 0 ? x : 0) + 2.5));
+      s.kg = dec(r1((x > 0 ? x : 0) + 2.5));
     }
 }
 

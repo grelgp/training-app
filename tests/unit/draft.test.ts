@@ -19,6 +19,7 @@ import {
 } from '../../src/core/draft';
 import type { Ctx, GymDraft, RunDraft } from '../../src/core/draft';
 import { normalizeCoach } from '../../src/core/coach';
+import { gymSession } from '../../src/core/save';
 import { coachText, fixtureCoach, fixtureSessions } from '../support/fixtures';
 
 // These tests check the English wording; i18n.test.ts checks French, the default.
@@ -225,6 +226,24 @@ describe('editing sets', () => {
     cycleUnit(one);
     cycleUnit(one);
     expect(one.unit).toBe('reps');
+  });
+
+  it('writes weights with a decimal comma in French, and saves numbers', () => {
+    try {
+      setLang('fr');
+      const d = draft();
+      const e = d.ex[0]!;
+      expect(e.sets[0]).toMatchObject({ hk: '52,5', kg: '' });
+      tick(d, 0, 0);
+      expect(e.sets[0]!.kg).toBe('52,5');
+      bump(e);
+      expect(e.sets.map((s) => s.kg)).toEqual(['52,5', '55', '55', '55']);
+      e.sets[1]!.kg = '57,5';
+      const s = gymSession(d, true, null, new Date(Date.UTC(2026, 11, 16, 10)));
+      expect(s!.ex![0]!.sets.map((x) => x.kg)).toEqual([52.5, 57.5, 55, 55]);
+    } finally {
+      setLang('en');
+    }
   });
 
   it('opens a saved gym session with every set ticked', () => {
