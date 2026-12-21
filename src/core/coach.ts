@@ -1,7 +1,7 @@
 import { dow, monday } from './dates';
 import { isObj, toNum, toStr } from './util';
-import { TARGET_KINDS, UNITS } from './types';
-import type { Coach, ExDef, Goal, GoalType, Kind, Next, PlanItem, Profile, RunType, Template, Unit } from './types';
+import { TARGET_KINDS, THEMES, UNITS } from './types';
+import type { Coach, ExDef, Goal, GoalType, Kind, Next, PlanItem, Profile, RunType, Template, Theme, Unit } from './types';
 
 const FREE: Template = { kind: 'gym', sub: 'Add your own exercises', ex: [] };
 
@@ -87,6 +87,12 @@ function profile(x: unknown): Profile {
   return p;
 }
 
+/** A known colour name, any case ("Purple" → purple), else undefined. */
+export function themeName(x: unknown): Theme | undefined {
+  const t = typeof x === 'string' ? x.trim().toLowerCase() : '';
+  return THEMES.find((k) => k === t);
+}
+
 /** The profile in a few words, `31 y · 168 cm · 62.5 kg`, or '' when there is none. */
 export function profileText(p: Profile): string {
   return [p.age && p.age + ' y', p.heightCm && p.heightCm + ' cm', p.weightKg && p.weightKg + ' kg'].filter(Boolean).join(' · ');
@@ -120,6 +126,7 @@ export function normalizeCoach(raw: unknown): Coach {
   const templates = entries(o.templates, template);
   if (!templates.Free) templates.Free = FREE;
   const runTypes = entries(o.runTypes, runType);
+  const theme = themeName(o.theme);
   return {
     msg: toStr(o.msg).trim(),
     updated: toStr(o.updated),
@@ -131,6 +138,7 @@ export function normalizeCoach(raw: unknown): Coach {
     goals: Array.isArray(o.goals) ? o.goals.map(goal).filter((g): g is Goal => !!g) : [],
     next: entries(o.next, next),
     profile: profile(o.profile),
+    ...(theme ? { theme } : {}),
   };
 }
 

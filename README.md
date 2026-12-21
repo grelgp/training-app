@@ -1,6 +1,6 @@
 # Training tracker
 
-A training log for Android, installed from Chrome as an app. It logs gym, calisthenics,
+A training log for Android and iPhone, installed from Chrome or Safari as an app. It logs gym, calisthenics,
 running, boxing and other sports, works offline, and saves each session as one JSON file in
 your private `training-data` repo on GitHub. Claude reads that repo to review your training,
 and writes `coach.json` (plan, weekly targets, next weights, notes), which the app picks up at
@@ -59,6 +59,33 @@ away from the Reload button on Today or Settings. It never reloads during a work
 2. Open `https://<your-user>.github.io/training-app/` in Chrome → menu ⋮ → **Install app**.
 3. Open the app → Settings → paste the token → **Save**. The owner is filled in from the
    address, the repo is `training-data`. **Test connection** shows what it found.
+
+## Set up an iPhone
+
+1. Create the token as in step 1 above (on any device signed in to the GitHub account that owns
+   the repo), and send it to the phone in a message you delete afterwards.
+2. On the iPhone, in **Safari**, open the app's address (or the setup link, below) → Share →
+   **Add to Home Screen** → Add.
+3. Open the app **from the Home Screen** → Settings → paste the token → **Save**. Do this in the
+   Home Screen app, not in Safari: an iPhone keeps their data apart.
+
+Needs iOS 17.5 or later. iPhones don't let web apps vibrate, so timers only beep, and Silent mode
+mutes the beeps. The screen stays on during a timer from iOS 18.4.
+
+## A second person
+
+Each person has their own private training-data repo, so their own plan, profile and sessions.
+The same app serves everyone; a token for that repo alone decides whose data a phone syncs.
+
+1. Create a private repo (for example `training-data-sam`) with a `coach.json`, like
+   `training-data`. `"theme": "purple"` in it makes the app purple on that person's phone at the
+   next sync (`red` is the default).
+2. Create a fine-grained token on the account that owns the repo, as in "Set up the phone", with
+   access to that repo only.
+3. Send them a setup link: `https://<your-user>.github.io/training-app/?theme=purple&repo=training-data-sam`.
+   It colours the app and fills in the repo name before the token is saved. On an iPhone, open
+   it in Safari before Add to Home Screen, so the Home Screen icon is purple too. The link never
+   holds the token.
 
 ## Rotate the token
 

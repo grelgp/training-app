@@ -155,3 +155,33 @@ for (const scheme of ['light', 'dark'] as const) {
     await check(page, '18-today-token-rejected', scheme);
   });
 }
+
+// The purple theme (a setup link, as on a second person's phone): the main screens, for the
+// screenshots and the same checks.
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the purple theme fits a 360 px phone (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const { gh } = await setup(page, { path: './?theme=purple' });
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'purple');
+    await connect(page, gh);
+    await check(page, 'p1-today', scheme);
+    await page.locator('#nav button[data-v="stats"]').click();
+    await check(page, 'p2-progress', scheme);
+    await page.locator('#nav button[data-v="set"]').click();
+    await check(page, 'p3-settings', scheme);
+    await page.locator('#nav button[data-v="today"]').click();
+    await page.locator('button[data-a="pick"][data-t="Gym A"]').click();
+    await page.locator('#kg-0-0').fill('20');
+    await page.locator('button[data-a="tick"][data-i="0"][data-j="0"]').click();
+    await expect(page.locator('#rest')).toBeVisible();
+    await check(page, 'p4-gym-editor', scheme);
+    await page.locator('button[data-a="leave"]').click();
+    await page.locator('button[data-a="pick"][data-t="Cal push"]').click();
+    await page.locator('button[data-a="cnew"]').click();
+    await page.locator('button[data-a="cnew"]').click();
+    await page.locator('button[data-a="hold"][data-i="0"][data-j="0"]').click();
+    await page.locator('button[data-a="hgo"]').click();
+    await expect(page.locator('#hold')).toHaveClass(/ph-hold/);
+    await check(page, 'p5-hold', scheme, sheet);
+  });
+}

@@ -29,6 +29,8 @@ import {
 import type { Draft, GymDraft, QuickDraft, RunDraft } from './core/draft';
 import { lab, mmss, title } from './core/format';
 import { exportText } from './core/progress';
+import { parseLink, pickTheme } from './core/theme';
+import type { Link } from './core/theme';
 import { boxingSession, gymSession, quickSession, runSession } from './core/save';
 import {
   REST_LINGER,
@@ -60,6 +62,7 @@ import { initNav, layers, navTo } from './ui/nav';
 import type { Layer } from './ui/nav';
 import { ctx, isMain, prefs, st, svc } from './ui/state';
 import type { MainView, View } from './ui/state';
+import { applyTheme } from './ui/theme';
 import {
   conflictHtml,
   exsHtml,
@@ -101,9 +104,15 @@ function refresh(): boolean {
     seenCoach = raw;
     st.coach = raw ? normalizeCoach(raw) : EMPTY_COACH;
     st.hasCoach = !!raw;
+    paintTheme();
   }
   st.S = store.merged();
   return true;
+}
+
+/** coach.json's colour, else the setup link's, else red. */
+function paintTheme(): void {
+  applyTheme(pickTheme(st.coach.theme, svc.store.get<Link>('link')?.theme));
 }
 
 let syncT: ReturnType<typeof setTimeout> | undefined;
@@ -1184,19 +1193,24 @@ function onSync(): void {
 }
 
 async function boot(): Promise<void> {
+  // A setup link (?theme=purple&repo=…) colours the app at once, and is kept on this phone.
+  const link = parseLink(location.search);
+  if (link.theme) applyTheme(link.theme);
   let store: Store;
   try {
     store = await Store.open();
   } catch {
     ($('#main') as HTMLElement).innerHTML =
-      '<div class="band"><div class="wrap"><p>Training tracker</p><h1>Storage unavailable</h1></div></div><div class="wrap"><p class="empty">This browser does not let the app save data. Open it in Chrome, outside a private tab.</p></div>';
+      '<div class="band"><div class="wrap"><p>Training tracker</p><h1>Storage unavailable</h1></div></div><div class="wrap"><p class="empty">This browser does not let the app save data. Open it in Chrome or Safari, outside a private tab.</p></div>';
     return;
   }
   svc.store = store;
+  if (link.theme || link.repo) await store.set('link', { ...store.get<Link>('link'), ...link }).catch(() => undefined);
   svc.sync = new SyncEngine({ store, onChange: onSync, online: () => navigator.onLine });
   const d = store.get<Draft>('draft');
   if (d && d.id && d.kind) st.draft = d;
   refresh();
+  paintTheme();
   initNav(onBack);
   paint();
   syncTicker();

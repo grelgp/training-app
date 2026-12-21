@@ -7,13 +7,14 @@ README.md first.
 ## Layout
 
 - `src/core/`: pure logic, ported from the prototype: dates, formatting, coach.json parsing,
-  workout drafts, saving, progress, and `session.ts` (the exact file layout).
+  workout drafts, saving, progress, `session.ts` (the exact file layout) and `theme.ts` (the
+  colour, from coach.json's `theme` or a setup link `?theme=purple&repo=…`).
 - `src/data/`: `store.ts` (IndexedDB mirrored in memory: sessions, outbox, kv),
   `github.ts` (REST client), `sync.ts` (push the outbox, then pull the tree and coach.json),
   `importer.ts` ("Import from Garmin": start the training-data repo's Import runs workflow,
   wait for its run, then sync).
 - `src/ui/`: `views.ts` (screens as HTML strings), `nav.ts` (Android back),
-  `state.ts`; `src/main.ts` wires events and actions.
+  `state.ts`, `theme.ts` (applies the colour); `src/main.ts` wires events and actions.
 - `tests/unit/` (Vitest), `tests/e2e/` (Playwright), `tests/support/fake-github.ts`
   (in-memory GitHub with real sha rules), `tests/fixtures/` (invented data).
 - Git-ignored and local only: `BUILD_BRIEF.md`, `PLAN.md`, `reference/current-app.html`
@@ -30,6 +31,8 @@ README.md first.
   on tokens, the git email, and text from `data-repo/`.
 - Wording follows the prototype. Tap targets are at least 44 × 44 px.
 - An app update never interrupts a workout: Reload is offered only on Today and Settings.
+- It runs on Android (Chrome) and iPhone (Safari, from the Home Screen): no vibration on iPhone,
+  and every screen needs a visible way back, since iPhones have no Back button.
 
 ## Checks before pushing
 

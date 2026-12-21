@@ -30,7 +30,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'log', testMatch: ['log.spec.ts', 'timers.spec.ts'] },
+    { name: 'log', testMatch: ['log.spec.ts', 'timers.spec.ts', 'theme.spec.ts'] },
     { name: 'mobile', testMatch: 'mobile.spec.ts', use: { viewport: { width: 360, height: 780 } } },
     { name: 'pwa', testMatch: 'pwa.spec.ts', use: { serviceWorkers: 'allow' } },
   ],

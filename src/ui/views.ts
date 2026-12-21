@@ -7,6 +7,7 @@ import { EXTRA, counts, paceInfo } from '../core/draft';
 import type { DEx, GymDraft, QuickDraft, RunDraft } from '../core/draft';
 import { fmtMin, fmtSet, lab, mmss, restTxt, summary, title } from '../core/format';
 import { goalRows, liftRows, weekHistory } from '../core/progress';
+import type { Link } from '../core/theme';
 import { READY_CHOICES } from '../core/timer';
 import type { Hold } from '../core/timer';
 import { KN, TARGET_KINDS } from '../core/types';
@@ -258,7 +259,7 @@ export function vSettings(): string {
   h += updateCard();
   h += `<h2 class="sec">GitHub</h2><div class="card">
 <label>Repo owner<input id="s-owner" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" value="${esc(s?.owner || defaultOwner())}" placeholder="Your GitHub username"></label>
-<label>Repo name<input id="s-repo" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" value="${esc(s?.repo || 'training-data')}"></label>
+<label>Repo name<input id="s-repo" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" value="${esc(s?.repo || svc.store.get<Link>('link')?.repo || 'training-data')}"></label>
 <label>Token<input id="s-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="${saved ? 'Saved. Paste a new one to replace it' : 'github_pat_…'}"></label>
 <p class="hint">A fine-grained token for this repo only, with Contents: Read and write. It stays on this phone.</p>
 <div class="row2"><button class="go" data-a="ssave">Save</button><button class="ghost" data-a="stest">Test connection</button></div>
@@ -282,7 +283,10 @@ export function timersCard(): string {
     `<div class="lbl tsep">Get ready before a hold</div><div class="chips">${READY_CHOICES.map(
       (n) => `<button class="chip${p.ready === n ? ' on' : ''}" data-a="pref" data-k="ready" data-v="${n}">${n} s</button>`,
     ).join('')}</div>` +
-    `<p class="hint">Timed sets have a &#9654;&#65038; button: it times the hold and fills in the seconds. The phone vibrates when a timer ends, and the screen stays on while one runs.</p>`
+    `<p class="hint">Timed sets have a &#9654;&#65038; button: it times the hold and fills in the seconds. ${
+      // iPhones don't let web apps vibrate, and mute their beeps in Silent mode.
+      'vibrate' in navigator ? 'The phone vibrates when a timer ends' : 'Timers beep when they end (turn Silent mode off to hear them)'
+    }, and the screen stays on while one runs.</p>`
   );
 }
 

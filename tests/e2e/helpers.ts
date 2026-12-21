@@ -17,10 +17,11 @@ export interface Setup {
  * Fixed clock, a fake GitHub with the fixture repo behind api.github.com, then the app.
  * `clock: 'fake'` installs a clock that tests move with page.clock (for timers) instead.
  * `importer` puts the run import's workflow in the repo, so the app offers Import from Garmin.
+ * `path` opens another address than the app's, such as a setup link (`./?theme=purple`).
  */
 export async function setup(
   page: Page,
-  opts: { connect?: boolean; clock?: 'fixed' | 'fake'; importer?: boolean } = {},
+  opts: { connect?: boolean; clock?: 'fixed' | 'fake'; importer?: boolean; path?: string } = {},
 ): Promise<Setup> {
   const gh = new FakeGitHub(opts.importer ? [...repoFiles(), importerFile()] : repoFiles());
   const consoleLines: string[] = [];
@@ -35,7 +36,7 @@ export async function setup(
     const r = await gh.handle({ method: req.method(), url: req.url(), headers: req.headers(), body: req.postData() });
     await route.fulfill({ status: r.status, headers: r.headers, body: r.body });
   });
-  await page.goto('./');
+  await page.goto(opts.path ?? './');
   await expect(page.locator('.band h1')).not.toHaveText('Loading your week…');
   if (opts.connect) await connect(page, gh);
   return { gh, consoleLines };

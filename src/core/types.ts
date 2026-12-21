@@ -9,6 +9,10 @@ export const UNITS: readonly Unit[] = ['reps', 'sec', 'm'];
 export const TARGET_KINDS: readonly TargetKind[] = ['run', 'gym', 'cal', 'box'];
 export const KN: Record<Kind, string> = { run: 'Run', gym: 'Gym', cal: 'Cali', box: 'Boxing', oth: 'Other' };
 
+/** The app's colour. Red is the default; coach.json or the setup link can choose another. */
+export type Theme = 'red' | 'purple';
+export const THEMES: readonly Theme[] = ['red', 'purple'];
+
 /** One completed set: `{ kg?, <unit>: number }`. No kg = bodyweight; in cal sessions kg is added weight. */
 export interface SetRec {
   kg?: number;
@@ -113,4 +117,6 @@ export interface Coach {
   goals: Goal[];
   next: Record<string, Next>;
   profile: Profile;
+  /** coach.json's colour for the app, when it sets a known one. */
+  theme?: Theme;
 }
