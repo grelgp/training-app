@@ -39,10 +39,13 @@ deploy to Pages.)
 
 ## Cloud sessions (from the phone)
 
-- Push a branch and open a pull request into `main`, unless told to push to `main`: CI runs every
-  check on the pull request, and merging it deploys.
+- Work on `main` and push to `main` (the owner's standing choice): the push deploys to Pages, so
+  the owner tests each feature on the phone at once and asks for a revert if needed. Run every
+  check before pushing. A revert is `git revert <commit>` pushed to `main`, never a force-push. No branch or pull
+  request unless asked.
 - Without a system Chromium (`/usr/bin/chromium`), run `npx playwright install chromium` before
-  `test:e2e` and `check:mobile`. If the download is blocked, say so and let CI run them on the
-  pull request.
+  `test:e2e` and `check:mobile`. If the download is blocked, point `PLAYWRIGHT_BROWSERS_PATH` at a folder
+  of symlinks to `/opt/pw-browsers/*` named after the version Playwright asks for; if that fails
+  too, say so before pushing.
 - The git-ignored local files are missing, so the real-data round trip skips and
   `check:secrets` only checks tokens and the git email. Fixtures stay invented all the same.
