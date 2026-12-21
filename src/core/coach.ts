@@ -1,4 +1,5 @@
 import { dow, monday } from './dates';
+import { dec, tr } from './i18n';
 import { isObj, toNum, toStr } from './util';
 import { TARGET_KINDS, THEMES, UNITS } from './types';
 import type { Coach, ExDef, Goal, GoalType, Kind, Next, PlanItem, Profile, RunType, Template, Theme, Unit } from './types';
@@ -93,9 +94,11 @@ export function themeName(x: unknown): Theme | undefined {
   return THEMES.find((k) => k === t);
 }
 
-/** The profile in a few words, `31 y · 168 cm · 62.5 kg`, or '' when there is none. */
+/** The profile in a few words, `31 y · 168 cm · 62.5 kg` (`31 ans · 168 cm · 62,5 kg`), or '' when there is none. */
 export function profileText(p: Profile): string {
-  return [p.age && p.age + ' y', p.heightCm && p.heightCm + ' cm', p.weightKg && p.weightKg + ' kg'].filter(Boolean).join(' · ');
+  return [p.age && p.age + tr(' y', ' ans'), p.heightCm && dec(p.heightCm) + ' cm', p.weightKg && dec(p.weightKg) + ' kg']
+    .filter(Boolean)
+    .join(' · ');
 }
 
 function entries<T>(x: unknown, f: (v: unknown) => T | null): Record<string, T> {
@@ -152,9 +155,9 @@ export function parseCoach(text: string): CoachParse {
   try {
     raw = JSON.parse(text);
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'invalid JSON' };
+    return { ok: false, error: e instanceof Error ? e.message : tr('invalid JSON', 'JSON invalide') };
   }
-  return isObj(raw) ? { ok: true, raw } : { ok: false, error: 'the file must hold one JSON object' };
+  return isObj(raw) ? { ok: true, raw } : { ok: false, error: tr('the file must hold one JSON object', 'le fichier doit contenir un seul objet JSON') };
 }
 
 /** A plan item the app can show: a known run type, boxing, or a known template. */

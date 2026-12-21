@@ -1,5 +1,4 @@
 import { isObj, toNum, toStr } from './util';
-import { lab } from './format';
 import { KINDS, UNITS } from './types';
 import type { ExRec, Kind, RunRec, Session, SetRec, Unit } from './types';
 
@@ -66,10 +65,11 @@ export const sessionPath = (s: Pick<Session, 'date' | 'id'>): string =>
 /** Id from a file name `YYYY-MM-DD_<id>.json`. */
 export const idFromPath = (path: string): string | undefined => /_([^/_]+)\.json$/.exec(path)?.[1];
 
+/** The session's name in commit messages: always in English, whatever the app's language. */
 export function sessionLabel(s: Session): string {
   if (s.kind === 'run') return (s.run?.type || 'Easy') + ' run';
   if (s.kind === 'box') return 'Boxing';
-  return lab(s.tpl || 'Session');
+  return s.tpl === 'Free' ? 'Free workout' : s.tpl || 'Session';
 }
 
 /** Short commit messages: "Log Gym A 2026-12-15", "Update Easy run 2026-12-16", "Delete Boxing 2026-12-16". */

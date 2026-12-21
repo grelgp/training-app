@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { setLang } from '../../src/core/i18n';
 import { EMPTY_COACH, normalizeCoach, okP, parseCoach, pkind, planFor, profileText } from '../../src/core/coach';
 import { coachText, fixtureCoach } from '../support/fixtures';
+
+// These tests check the English wording; i18n.test.ts checks French, the default.
+beforeAll(() => {
+  setLang('en');
+});
 
 const names = (items: { t: string; r?: string }[]) => items.map((p) => p.r || p.t);
 

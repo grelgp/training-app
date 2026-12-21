@@ -7,7 +7,6 @@ export type TargetKind = 'run' | 'gym' | 'cal' | 'box';
 export const KINDS: readonly Kind[] = ['gym', 'cal', 'run', 'box', 'oth'];
 export const UNITS: readonly Unit[] = ['reps', 'sec', 'm'];
 export const TARGET_KINDS: readonly TargetKind[] = ['run', 'gym', 'cal', 'box'];
-export const KN: Record<Kind, string> = { run: 'Run', gym: 'Gym', cal: 'Cali', box: 'Boxing', oth: 'Other' };
 
 /** The app's colour. Red is the default; coach.json or the setup link can choose another. */
 export type Theme = 'red' | 'purple';

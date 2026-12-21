@@ -56,7 +56,7 @@ test('a ticked set starts the rest timer: −, +, Skip, the end, and Today', asy
   await page.locator('button[data-a="pick"][data-t="Gym A"]').click();
   await expect(rest).toBeHidden();
   await page.locator('button[data-a="tick"][data-i="0"][data-j="0"]').click();
-  await expect(rest.locator('small')).toHaveText('Rest · Bench press');
+  await expect(rest.locator('small')).toHaveText('Repos · Bench press');
   await expect(time).toHaveText('2:00');
   await page.clock.runFor(1_000);
   await expect(time).toHaveText('1:59');
@@ -70,14 +70,14 @@ test('a ticked set starts the rest timer: −, +, Skip, the end, and Today', asy
   await rest.locator('[data-a="radj"][data-v="-15"]').click();
   await rest.locator('[data-a="radj"][data-v="-15"]').click();
   await expect(time).toHaveText('1:44');
-  await expect(page.locator('#ex0 .ex-h small').first()).toHaveText('3 × 5 · rest 1:45');
+  await expect(page.locator('#ex0 .ex-h small').first()).toHaveText('3 × 5 · repos 1:45');
 
   await page.clock.runFor(103_000);
   await expect(time).toHaveText('0:01');
   expect((await probed(page)).vib).toEqual([]);
   await page.clock.runFor(1_000);
   await expect(rest).toHaveClass(/over/);
-  await expect(rest.locator('small')).toHaveText('Rest over · Bench press');
+  await expect(rest.locator('small')).toHaveText('Repos fini · Bench press');
   await expect(time).toHaveText('+0:00');
   await expect(rest.locator('[data-a="rskip"]')).toHaveText('OK');
   await expect(rest.locator('[data-a="radj"]').first()).toBeHidden();
@@ -108,18 +108,18 @@ test('a ticked set starts the rest timer: −, +, Skip, the end, and Today', asy
   await page.locator('button[data-a="tick"][data-i="1"][data-j="0"]').click();
   await expect(time).toHaveText('1:30');
   await page.locator('button[data-a="leave"]').click();
-  await expect(page.locator('#rrest')).toHaveText('Rest 1:30 · Seated row');
+  await expect(page.locator('#rrest')).toHaveText('Repos 1:30 · Seated row');
   await page.clock.runFor(30_000);
-  await expect(page.locator('#rrest')).toHaveText('Rest 1:00 · Seated row');
+  await expect(page.locator('#rrest')).toHaveText('Repos 1:00 · Seated row');
   await page.reload();
-  await expect(page.locator('#rrest')).toHaveText('Rest 1:00 · Seated row');
+  await expect(page.locator('#rrest')).toHaveText('Repos 1:00 · Seated row');
   await page.locator('button[data-a="resume"]').click();
   await expect(time).toHaveText('1:00');
 
   // Saving the workout ends it.
   await page.locator('button[data-a="finish"]').click();
   await page.locator('button[data-a="save"]').click();
-  await expect(page.locator('#toast')).toContainText('Gym A saved · 3 sets');
+  await expect(page.locator('#toast')).toContainText('Enregistré : Gym A · 3 séries');
   await expect(page.locator('#rrest')).toHaveCount(0);
   expect((await probed(page)).lock).toBe(0);
 });
@@ -151,13 +151,13 @@ test('timed sets have a hold timer that fills in the time: countdown, stopped, p
   // Set 1 counts down from its hint, stops by itself and is ticked.
   await page.locator('button[data-a="hold"][data-i="0"][data-j="0"]').click();
   await expect(hold.locator('h2')).toHaveText('Wall handstand hold');
-  await expect(hold.locator('.hs')).toHaveText('Set 1 of 2 · 25 s');
-  await expect(hold.locator('.hp')).toHaveText('Get ready');
+  await expect(hold.locator('.hs')).toHaveText('Série 1 sur 2 · 25 s');
+  await expect(hold.locator('.hp')).toHaveText('Prépare-toi');
   await expect(digits).toHaveText('5');
   expect((await probed(page)).lock).toBe(1);
   await page.clock.runFor(5_000);
   await expect(hold).toHaveClass(/ph-hold/);
-  await expect(hold.locator('.hp')).toHaveText('Hold');
+  await expect(hold.locator('.hp')).toHaveText('Tiens');
   await expect(digits).toHaveText('0:25');
   await expect(hold.locator('.go')).toHaveText('Stop');
   await page.clock.runFor(25_000);
@@ -171,7 +171,7 @@ test('timed sets have a hold timer that fills in the time: countdown, stopped, p
   // Set 2 ends the rest. Start now skips the get-ready; Stop records the time held.
   await page.locator('button[data-a="hold"][data-i="0"][data-j="1"]').click();
   await expect(page.locator('#rest')).toBeHidden();
-  await expect(hold.locator('.hs')).toHaveText('Set 2 of 2 · 30 s');
+  await expect(hold.locator('.hs')).toHaveText('Série 2 sur 2 · 30 s');
   await hold.locator('button[data-a="hgo"]').click();
   await expect(digits).toHaveText('0:30');
   await page.clock.runFor(12_400);
@@ -194,7 +194,7 @@ test('timed sets have a hold timer that fills in the time: countdown, stopped, p
   let before = gh.sessionPaths();
   await page.locator('button[data-a="finish"]').click();
   await page.locator('button[data-a="save"]').click();
-  await expect(page.locator('#toast')).toContainText('Cal push saved · 2 sets');
+  await expect(page.locator('#toast')).toContainText('Enregistré : Cal push · 2 séries');
   await page.clock.runFor(1_000);
   let path = await oneNewFile(gh, before);
   expect(gh.text(path)).toContain(
@@ -204,27 +204,27 @@ test('timed sets have a hold timer that fills in the time: countdown, stopped, p
   // A per-side hold runs once per side, with time to switch.
   await page.locator('button[data-a="pick"][data-t="Core"]').click();
   await page.locator('button[data-a="hold"][data-i="0"][data-j="0"]').click();
-  await expect(hold.locator('.hs')).toHaveText('Set 1 of 2 · 20 s each side');
-  await expect(hold.locator('.hn')).toHaveText('First side');
+  await expect(hold.locator('.hs')).toHaveText('Série 1 sur 2 · 20 s de chaque côté');
+  await expect(hold.locator('.hn')).toHaveText('Premier côté');
   await page.clock.runFor(25_000);
-  await expect(hold.locator('.hp')).toHaveText('Switch sides');
+  await expect(hold.locator('.hp')).toHaveText('Change de côté');
   await expect(digits).toHaveText('5');
-  await expect(hold.locator('.hn')).toHaveText('Second side next');
+  await expect(hold.locator('.hn')).toHaveText('Ensuite, deuxième côté');
   await page.clock.runFor(5_000);
-  await expect(hold.locator('.hp')).toHaveText('Hold');
-  await expect(hold.locator('.hn')).toHaveText('Second side');
+  await expect(hold.locator('.hp')).toHaveText('Tiens');
+  await expect(hold.locator('.hn')).toHaveText('Deuxième côté');
   await page.clock.runFor(20_000);
   await expect(hold).toBeHidden();
   await expect(page.locator('#v-0-0')).toHaveValue('20');
 
   // A max hold is a stopwatch with the time to beat.
   await page.locator('button[data-a="hold"][data-i="1"][data-j="0"]').click();
-  await expect(hold.locator('.hs')).toHaveText('Set 1 of 2 · max · goal 10 s');
+  await expect(hold.locator('.hs')).toHaveText('Série 1 sur 2 · max · objectif 10 s');
   await hold.locator('button[data-a="hgo"]').click();
   await expect(digits).toHaveText('0:00');
   await page.clock.runFor(15_300);
   await expect(digits).toHaveText('0:15');
-  await expect(hold.locator('.hn')).toHaveText('Past your goal: keep going');
+  await expect(hold.locator('.hn')).toHaveText('Objectif dépassé : continue');
   await hold.locator('button[data-a="hstop"]').click();
   await expect(page.locator('#v-1-0')).toHaveValue('15');
   // The end of the first Cal push set, the switch and end of the side plank, the L-sit goal.
@@ -274,7 +274,7 @@ test('Settings turn the rest timer and the sound off and set the get-ready time'
   await expect(page.locator('#hold .hd')).toHaveText('10');
   // The second tap of a double tap on Start now lands on Stop: it is ignored.
   await page.locator('#hold button[data-a="hgo"]').dblclick();
-  await expect(page.locator('#hold .hp')).toHaveText('Hold');
+  await expect(page.locator('#hold .hp')).toHaveText('Tiens');
   await page.clock.runFor(25_000);
   await expect(page.locator('#hold')).toBeHidden();
   await expect(page.locator('#v-0-0')).toHaveValue('25');

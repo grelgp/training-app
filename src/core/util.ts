@@ -1,3 +1,5 @@
+import { dec } from './i18n';
+
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
 /** Escape any value for use in HTML text or a double-quoted attribute. */
@@ -11,7 +13,8 @@ export const num = (v: unknown): number => {
 
 export const pad = (n: number): string => String(n).padStart(2, '0');
 export const r1 = (n: number): number => Math.round(n * 10) / 10;
-export const kgS = (n: number): string => String(r1(n));
+/** A weight or other measure as shown: 62.5, or 62,5 in French. */
+export const kgS = (n: number): string => dec(r1(n));
 
 /** Session id like the prototype's: "s" + base-36 time + 4 random base-36 characters (e.g. smy0k2a9qz7w). */
 export function newId(now: number = Date.now()): string {

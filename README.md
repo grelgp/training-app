@@ -145,12 +145,25 @@ no timer. Put `/side` in the target of a timed exercise held on each side (`30/s
   Android may hold back the beeps and the vibration; the timers are right again when the app is
   back.
 
+## Language
+
+The app is in French by default. **Réglages → Langue** switches it to English and back; the
+choice stays on the phone and applies at once. Only the app's
+own text changes: what comes from `coach.json` (the message from Claude, notes, workout and
+exercise names, goals) shows as written there, and the session files and commit messages are
+the same in both languages (`"tpl": "Boxing"`, `"type": "Easy"`, `Log Boxing …`). The app
+shows run types and sports under French names (Intervals: Fractionné, Easy: Footing, 5 km test:
+Test 5 km, Boxing: Boxe, MTB: VTT).
+
+The screens are named Aujourd’hui (Today), Historique (History), Progrès (Progress) and
+Réglages (Settings).
+
 ## Troubleshooting
 
 | The app says | What to do |
 | --- | --- |
-| Token rejected | The token expired or was revoked: create a new one and save it in Settings. |
-| No write access | The token needs Contents: Read and write on `training-data`. |
-| Repo not found | Check the owner and repo in Settings, and that the token includes that repo. |
-| coach.json has an error | Fix the JSON on GitHub. Until then the app keeps the last good copy. |
-| Changes waiting | They are on the phone and sync when GitHub can be reached. |
+| Token refusé (Token rejected) | The token expired or was revoked: create a new one and save it in Settings. |
+| Pas d’accès en écriture (No write access) | The token needs Contents: Read and write on `training-data`. |
+| Dépôt introuvable (Repo not found) | Check the owner and repo in Settings, and that the token includes that repo. |
+| coach.json contient une erreur (coach.json has an error) | Fix the JSON on GitHub. Until then the app keeps the last good copy. |
+| N en attente (changes waiting) | They are on the phone and sync when GitHub can be reached. |

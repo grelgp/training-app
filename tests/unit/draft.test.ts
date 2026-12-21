@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { setLang } from '../../src/core/i18n';
 import {
   addSet,
   build,
@@ -18,6 +19,11 @@ import {
 import type { Ctx, GymDraft, RunDraft } from '../../src/core/draft';
 import { normalizeCoach } from '../../src/core/coach';
 import { coachText, fixtureCoach, fixtureSessions } from '../support/fixtures';
+
+// These tests check the English wording; i18n.test.ts checks French, the default.
+beforeAll(() => {
+  setLang('en');
+});
 
 const ctx = (): Ctx => ({ coach: fixtureCoach(), S: fixtureSessions() });
 const def = (c: Ctx, tpl: string, name: string) => c.coach.templates[tpl]?.ex.find((d) => d[0] === name) ?? null;

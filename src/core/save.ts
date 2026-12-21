@@ -3,11 +3,15 @@
 import { runMinDefault } from './draft';
 import type { GymDraft, QuickDraft, RunDraft } from './draft';
 import { today } from './dates';
+import { tr } from './i18n';
 import { withExtras } from './session';
 import { num, r1 } from './util';
 import type { Coach, ExRec, RunRec, Session, SetRec } from './types';
 
 const notesOf = (x: unknown): string => String(x || '').trim();
+const needIntervals = (): string =>
+  tr('Add reps, rep distance and time per rep.', 'Ajoute les répétitions, la distance et le temps par rép.');
+const needRun = (): string => tr('Add distance and time.', 'Ajoute la distance et le temps.');
 
 /** Only ticked sets are saved, unless `force` (save every filled set as done). Null when nothing to save. */
 export function gymSession(
@@ -65,15 +69,15 @@ export function runSession(
   if (iv) {
     const reps = Math.round(num(d.reps)),
       m = num(d.rm);
-    if (!(reps > 0 && m > 0 && sec > 0)) return 'Add reps, rep distance and time per rep.';
+    if (!(reps > 0 && m > 0 && sec > 0)) return needIntervals();
     run.reps = reps;
     run.km = Math.round(m) / 1000;
   } else {
     const km = num(d.km);
-    if (!(km > 0 && sec > 0)) return 'Add distance and time.';
+    if (!(km > 0 && sec > 0)) return needRun();
     run.km = Math.round(km * 100) / 100;
   }
-  if (!(run.km > 0)) return iv ? 'Add reps, rep distance and time per rep.' : 'Add distance and time.';
+  if (!(run.km > 0)) return iv ? needIntervals() : needRun();
   const hr = Math.round(num(d.hr));
   if (hr > 0) run.hr = hr;
   return withExtras(

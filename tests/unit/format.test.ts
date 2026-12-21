@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { setLang } from '../../src/core/i18n';
 import {
   e1rm,
   fmtMin,
@@ -15,6 +16,11 @@ import {
 import { addDays, dow, fmtD, monday } from '../../src/core/dates';
 import { kgS, lcFirst, newId, num } from '../../src/core/util';
 import type { Session } from '../../src/core/types';
+
+// These tests check the English wording; i18n.test.ts checks French, the default.
+beforeAll(() => {
+  setLang('en');
+});
 
 describe('time and pace formatting', () => {
   it('formats seconds as m:ss, and h:mm:ss from one hour', () => {

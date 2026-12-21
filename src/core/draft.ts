@@ -4,6 +4,7 @@
 import { cNext, tplEx } from './coach';
 import { today, fmtD } from './dates';
 import { lab, mmss, setsLine } from './format';
+import { tr } from './i18n';
 import { newId, num, pad, r1 } from './util';
 import { UNITS } from './types';
 import type { Coach, ExDef, ExRec, Session, Unit } from './types';
@@ -176,15 +177,15 @@ export function mkEx(c: Ctx, name: string, def: ExDef | null, tpl: string): DEx 
       p.e.sets.every((x) => (x.reps || 0) >= hi) &&
       p.e.sets.some((x) => (x.kg || 0) > 0)
     )
-      tip = 'All reps done last time: try +2.5 kg';
+      tip = tr('All reps done last time: try +2.5 kg', 'Toutes les rép. faites la dernière fois : essaie +2,5 kg');
   }
-  if (n && n.note) tip = 'Claude: ' + n.note;
+  if (n && n.note) tip = tr('Claude: ', 'Claude : ') + n.note;
   return {
     name,
     unit,
     target: def ? def[1] + ' × ' + def[2] : '',
     rest: def ? def[3] : '',
-    last: p ? (p.same ? '' : '(' + lab(p.s.tpl) + ') ') + fmtD(p.s.date) + ': ' + setsLine(p.e, p.s.kind) : '',
+    last: p ? (p.same ? '' : '(' + lab(p.s.tpl) + ') ') + fmtD(p.s.date) + tr(': ', ' : ') + setsLine(p.e, p.s.kind) : '',
     tip,
     sets,
   };
@@ -398,21 +399,25 @@ export function paceInfo(c: Coach, d: RunDraft): { p: number; msg: string } | nu
   const p = sec / km,
     P = c.runTypes[d.type];
   let msg = '';
-  if (P?.easy) msg = P.lo && p < P.lo ? 'Faster than easy pace: keep easy days slow' : 'Right in the easy zone';
+  if (P?.easy)
+    msg =
+      P.lo && p < P.lo
+        ? tr('Faster than easy pace: keep easy days slow', 'Plus rapide que l’allure facile : reste lent les jours faciles')
+        : tr('Right in the easy zone', 'Pile dans la zone facile');
   else if (P?.lo) {
     const hi = P.hi ?? P.lo;
     msg =
       p <= hi
         ? p < P.lo - 8
-          ? 'Faster than target: make sure every rep can hold it'
-          : 'On target'
-        : 'Slower than target (' + mmss(P.lo) + '–' + mmss(hi) + ' /km)';
+          ? tr('Faster than target: make sure every rep can hold it', 'Plus rapide que la cible : il faut tenir ce rythme à chaque rép.')
+          : tr('On target', 'Dans la cible')
+        : tr('Slower than target (', 'Plus lent que la cible (') + mmss(P.lo) + '–' + mmss(hi) + ' /km)';
   } else if (P?.goal) {
     const proj = p * (P.km ?? km);
     msg =
       proj <= P.goal
-        ? 'Under the ' + mmss(P.goal) + ' goal'
-        : mmss(proj - P.goal) + ' slower than the ' + mmss(P.goal) + ' goal';
+        ? tr('Under the ' + mmss(P.goal) + ' goal', 'Sous l’objectif de ' + mmss(P.goal))
+        : mmss(proj - P.goal) + tr(' slower than the ' + mmss(P.goal) + ' goal', ' de plus que l’objectif de ' + mmss(P.goal));
   }
   return { p, msg };
 }

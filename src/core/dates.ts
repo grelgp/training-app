@@ -1,3 +1,4 @@
+import { locale } from './i18n';
 import { pad } from './util';
 
 /** Local date as YYYY-MM-DD. */
@@ -23,4 +24,4 @@ export const monday = (s: string): string => addDays(s, -dow(s));
 export const fmtD = (
   s: string,
   o: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' },
-): string => pD(s).toLocaleDateString('en-GB', o);
+): string => pD(s).toLocaleDateString(locale(), o);

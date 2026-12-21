@@ -37,7 +37,7 @@ export async function setup(
     await route.fulfill({ status: r.status, headers: r.headers, body: r.body });
   });
   await page.goto(opts.path ?? './');
-  await expect(page.locator('.band h1')).not.toHaveText('Loading your week…');
+  await expect(page.locator('.band h1')).not.toHaveText('Chargement de ta semaine…');
   if (opts.connect) await connect(page, gh);
   return { gh, consoleLines };
 }
@@ -49,7 +49,7 @@ export async function connect(page: Page, gh: FakeGitHub): Promise<void> {
   await expect(page.locator('#s-repo')).toHaveValue('training-data');
   await page.locator('#s-token').fill(gh.token);
   await page.locator('button[data-a="ssave"]').click();
-  await expect(page.locator('#s-msg')).toHaveText('Saved and synced.');
+  await expect(page.locator('#s-msg')).toHaveText('Enregistré et synchronisé.');
   await page.locator('#nav button[data-v="today"]').click();
 }
 

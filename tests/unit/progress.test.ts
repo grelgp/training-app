@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { setLang } from '../../src/core/i18n';
 import { exportText, goalRows, liftRows, weekHistory } from '../../src/core/progress';
 import { fixtureCoach, fixtureSessions } from '../support/fixtures';
+
+// These tests check the English wording; i18n.test.ts checks French, the default.
+beforeAll(() => {
+  setLang('en');
+});
 
 describe('progress', () => {
   const c = fixtureCoach(),

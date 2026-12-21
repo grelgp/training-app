@@ -61,10 +61,10 @@ export default defineConfig({
       includeManifestIcons: false,
       manifest: {
         id: BASE,
-        name: 'Training tracker',
+        name: 'Suivi d’entraînement',
         short_name: 'Training',
-        description: 'Log gym, calisthenics, running and boxing sessions. Works offline and syncs to your own GitHub repo.',
-        lang: 'en',
+        description: 'Note tes séances de muscu, calisthenics, course et boxe. Fonctionne hors ligne et se synchronise avec ton propre dépôt GitHub.',
+        lang: 'fr',
         start_url: BASE,
         scope: BASE,
         display: 'standalone',

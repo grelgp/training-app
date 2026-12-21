@@ -28,6 +28,7 @@ import {
 } from './core/draft';
 import type { Draft, GymDraft, QuickDraft, RunDraft } from './core/draft';
 import { lab, mmss, title } from './core/format';
+import { lang, pl, setLang, tr } from './core/i18n';
 import { exportText } from './core/progress';
 import { parseLink, pickTheme } from './core/theme';
 import type { Link } from './core/theme';
@@ -64,13 +65,19 @@ import { ctx, isMain, prefs, st, svc } from './ui/state';
 import type { MainView, View } from './ui/state';
 import { applyTheme } from './ui/theme';
 import {
+  appName,
   conflictHtml,
   exsHtml,
   finishHtml,
   holdHtml,
   importInner,
   paceHtml,
+  pillLabel,
   quickHtml,
+  restLine,
+  setsDone,
+  skipLabel,
+  startNow,
   syncCard,
   timersCard,
   vEdit,
@@ -122,7 +129,10 @@ const soonSync = (): void => {
 };
 
 function storageError(): void {
-  localError = 'This phone could not save the last change. Free up some storage, then try again.';
+  localError = tr(
+    'This phone could not save the last change. Free up some storage, then try again.',
+    'Ce téléphone n’a pas pu enregistrer la dernière modification. Libère de l’espace, puis réessaie.',
+  );
   paintNote();
 }
 
@@ -178,6 +188,24 @@ function clearDraft(): void {
 }
 
 // Painting
+
+/** The tab bar, the page's language and the window title, in the app's language. */
+function paintChrome(): void {
+  document.documentElement.lang = lang();
+  document.title = appName();
+  const names: Record<MainView, string> = {
+    today: tr('Today', 'Aujourd’hui'),
+    log: tr('History', 'Historique'),
+    stats: tr('Progress', 'Progrès'),
+    set: tr('Settings', 'Réglages'),
+  };
+  const nav = $('#nav');
+  nav?.setAttribute('aria-label', tr('Sections', 'Rubriques'));
+  nav?.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+    const t = names[b.dataset.v as MainView];
+    if (t && b.textContent !== t) b.textContent = t;
+  });
+}
 
 function paint(): void {
   if ((st.view === 'edit' && !gymDraft()) || (st.view === 'run' && !runDraft())) st.view = 'today';
@@ -245,7 +273,7 @@ function paintStatus(): void {
     warn = !!k && NEEDS_USER.includes(k);
   document.querySelectorAll<HTMLElement>('.pill').forEach((el) => {
     el.textContent = t;
-    el.setAttribute('aria-label', t + '. Tap to sync now');
+    el.setAttribute('aria-label', pillLabel(t));
     el.classList.toggle('alert', warn);
     el.classList.toggle('busy', sy.busy && !warn);
   });
@@ -271,7 +299,7 @@ function paintCount(): void {
     el = $('#setc');
   if (d && el) {
     const [n, t] = counts(d);
-    el.textContent = n + ' of ' + t + ' sets done';
+    el.textContent = setsDone(n, t);
   }
 }
 
@@ -284,7 +312,7 @@ function tickClock(): void {
   const now = Date.now(),
     el = d.start ? Math.floor((now - d.start) / 60000) : 0,
     r = d.lastTick ? (now - d.lastTick) / 1000 : -1;
-  c.textContent = el + ' min' + (!d.rest && r >= 0 && r < 1800 ? ' · rest ' + mmss(r) : '');
+  c.textContent = el + ' min' + (!d.rest && r >= 0 && r < 1800 ? tr(' · rest ', ' · repos ') + mmss(r) : '');
 }
 
 // Timers: the rest countdown after a ticked set (kept in the draft) and the hold timer for timed
@@ -310,25 +338,30 @@ function paintRest(now: number = Date.now()): void {
   const time = v ? (v.over ? '+' + mmss(Math.floor(-v.left)) : mmss(Math.ceil(v.left))) : '';
   if (line) {
     line.hidden = !r;
-    setText(line, r && v ? (v.over ? 'Rest over · ' : 'Rest ' + time + ' · ') + r.name : '');
+    setText(line, r && v ? restLine(r.name, time, v.over) : '');
   }
   if (!el) return;
   el.hidden = !r;
   if (!r || !v) return;
   el.classList.toggle('over', v.over);
-  setText(el.querySelector('small'), (v.over ? 'Rest over · ' : 'Rest · ') + r.name);
+  setText(el.querySelector('small'), restLine(r.name, '', v.over));
   setText(el.querySelector('b'), time);
   el.querySelectorAll<HTMLElement>('[data-a="radj"]').forEach((b) => (b.hidden = v.over));
-  setText(el.querySelector('[data-a="rskip"]'), v.over ? 'OK' : 'Skip');
+  setText(el.querySelector('[data-a="rskip"]'), skipLabel(v.over));
   const bar = el.querySelector<HTMLElement>('.rbar i');
   if (bar) bar.style.transform = `scaleX(${v.frac})`;
 }
 
 function holdNote(h: Hold, s: HoldState): string {
-  if (h.sides === 2) return s.phase === 'switch' ? 'Second side next' : s.side === 1 ? 'First side' : 'Second side';
-  if (h.mode === 'down') return 'Stops by itself at 0:00';
-  if (h.goal && s.phase === 'hold' && s.held >= h.goal) return 'Past your goal: keep going';
-  return (h.goal ? 'Goal ' + h.goal + ' s · ' : '') + 'Tap Stop when you end the hold';
+  if (h.sides === 2)
+    return s.phase === 'switch'
+      ? tr('Second side next', 'Ensuite, deuxième côté')
+      : s.side === 1
+        ? tr('First side', 'Premier côté')
+        : tr('Second side', 'Deuxième côté');
+  if (h.mode === 'down') return tr('Stops by itself at 0:00', 'S’arrête tout seul à 0:00');
+  if (h.goal && s.phase === 'hold' && s.held >= h.goal) return tr('Past your goal: keep going', 'Objectif dépassé : continue');
+  return (h.goal ? tr('Goal ', 'Objectif ') + h.goal + ' s · ' : '') + tr('Tap Stop when you end the hold', 'Touche Stop à la fin du maintien');
 }
 
 function paintHold(now: number = Date.now()): void {
@@ -338,7 +371,10 @@ function paintHold(now: number = Date.now()): void {
   const s = holdAt(h, now),
     lead = s.phase === 'ready' || s.phase === 'switch';
   el.className = 'hold ph-' + s.phase;
-  setText(el.querySelector('.hp'), s.phase === 'ready' ? 'Get ready' : s.phase === 'switch' ? 'Switch sides' : 'Hold');
+  setText(
+    el.querySelector('.hp'),
+    s.phase === 'ready' ? tr('Get ready', 'Prépare-toi') : s.phase === 'switch' ? tr('Switch sides', 'Change de côté') : tr('Hold', 'Tiens'),
+  );
   const t = lead ? String(Math.ceil(s.left)) : mmss(h.mode === 'up' ? Math.floor(s.held) : Math.ceil(s.left)),
     dg = el.querySelector('.hd');
   setText(dg, t);
@@ -353,7 +389,7 @@ function paintHold(now: number = Date.now()): void {
   const b = el.querySelector<HTMLElement>('.go');
   if (b) {
     b.dataset.a = lead ? 'hgo' : 'hstop';
-    setText(b, lead ? 'Start now' : 'Stop');
+    setText(b, lead ? startNow() : 'Stop');
   }
 }
 
@@ -458,7 +494,7 @@ let toastFn: (() => void) | null = null;
 
 function toast(msg: string, undo?: () => void): void {
   const t = $('#toast') as HTMLElement;
-  t.innerHTML = '<span></span>' + (undo ? '<button data-a="undo">Undo</button>' : '');
+  t.innerHTML = '<span></span>' + (undo ? `<button data-a="undo">${tr('Undo', 'Annuler')}</button>` : '');
   (t.firstChild as HTMLElement).textContent = msg;
   t.hidden = false;
   toastFn = undo ?? null;
@@ -630,8 +666,9 @@ function saveGym(force: boolean): void {
     if (w) {
       w.hidden = false;
       w.innerHTML = force
-        ? 'Fill in at least one set first.'
-        : 'No sets ticked yet. <button class="sm" data-a="saveall">Save every set as done</button>';
+        ? tr('Fill in at least one set first.', 'Remplis d’abord au moins une série.')
+        : tr('No sets ticked yet. ', 'Aucune série cochée. ') +
+          `<button class="sm" data-a="saveall">${tr('Save every set as done', 'Tout enregistrer comme fait')}</button>`;
     }
     return;
   }
@@ -639,8 +676,12 @@ function saveGym(force: boolean): void {
   put(s);
   clearDraft();
   leaveScreen('today');
-  toast((ed ? 'Changes saved' : lab(s.tpl) + ' saved') + ' · ' + (s.ex ?? []).reduce((a, e) => a + e.sets.length, 0) + ' sets');
+  const n = (s.ex ?? []).reduce((a, e) => a + e.sets.length, 0);
+  toast((ed ? changesSaved() : tr(lab(s.tpl) + ' saved', 'Enregistré : ' + lab(s.tpl))) + ' · ' + n + ' ' + pl(n, 'set', 'sets', 'série', 'séries'));
 }
+
+const changesSaved = (): string => tr('Changes saved', 'Modifications enregistrées');
+const discarded = (): string => tr('Discarded', 'Abandonné');
 
 function saveRun(): void {
   const d = runDraft();
@@ -659,7 +700,7 @@ function saveRun(): void {
   put(s);
   clearDraft();
   leaveScreen('today');
-  toast((ed ? 'Changes saved' : 'Run saved') + (r ? ' · ' + mmss(r.sec / r.km) + ' /km' : ''));
+  toast((ed ? changesSaved() : tr('Run saved', 'Course enregistrée')) + (r ? ' · ' + mmss(r.sec / r.km) + ' /km' : ''));
 }
 
 // Import from Garmin: the Import runs workflow in the repo brings the runs, a sync shows them.
@@ -677,7 +718,7 @@ async function startImport(): Promise<void> {
   st.importing = true;
   st.importBad = false;
   st.importUrl = '';
-  st.importMsg = 'Starting the import on GitHub…';
+  st.importMsg = tr('Starting the import on GitHub…', 'Lancement de l’import sur GitHub…');
   paintImport();
   const r = await importRuns({
     sync: svc.sync,
@@ -697,7 +738,10 @@ async function startImport(): Promise<void> {
   }
   const first = r.added[0];
   if (!first) {
-    st.importMsg = 'No new run on Garmin yet. Has the watch synced? Try again in a minute.';
+    st.importMsg = tr(
+      'No new run on Garmin yet. Has the watch synced? Try again in a minute.',
+      'Pas encore de nouvelle course sur Garmin. La montre a-t-elle synchronisé ? Réessaie dans une minute.',
+    );
     paintImport();
     return;
   }
@@ -707,14 +751,21 @@ async function startImport(): Promise<void> {
     clearDraft();
     leaveScreen('today');
   } else paintImport();
-  toast(r.added.length === 1 ? title(first) + ' run imported' : r.added.length + ' runs imported');
+  toast(
+    r.added.length === 1
+      ? tr(title(first) + ' run imported', 'Course importée : ' + title(first))
+      : tr(r.added.length + ' runs imported', r.added.length + ' courses importées'),
+  );
 }
 
 function copyExport(): void {
   const t = exportText(st.coach, st.S, today());
   const fallback = () => {
     openSheet(
-      `<h2>Copy your log</h2><p>Select all the text below, then copy it.</p><label>Your log<textarea id="exp" rows="12" readonly>${esc(t)}</textarea></label>`,
+      `<h2>${tr('Copy your log', 'Copier ton journal')}</h2><p>${tr(
+        'Select all the text below, then copy it.',
+        'Sélectionne tout le texte ci-dessous, puis copie-le.',
+      )}</p><label>${tr('Your log', 'Ton journal')}<textarea id="exp" rows="12" readonly>${esc(t)}</textarea></label>`,
     );
     const ta = $<HTMLTextAreaElement>('#exp');
     if (ta) {
@@ -724,7 +775,7 @@ function copyExport(): void {
   };
   try {
     const p = navigator.clipboard?.writeText(t);
-    if (p) p.then(() => toast('Log copied as text'), fallback);
+    if (p) p.then(() => toast(tr('Log copied as text', 'Journal copié en texte')), fallback);
     else fallback();
   } catch {
     fallback();
@@ -746,7 +797,7 @@ function readSettings(): Settings | null {
     repo = $<HTMLInputElement>('#s-repo')?.value.trim() ?? '',
     typed = $<HTMLInputElement>('#s-token')?.value.trim() ?? '';
   if (!owner || !repo) {
-    settingsMsg('Fill in the repo owner and name.', 'bad');
+    settingsMsg(tr('Fill in the repo owner and name.', 'Remplis le propriétaire et le nom du dépôt.'), 'bad');
     return null;
   }
   return { owner, repo, token: typed || svc.store.get<Settings>('settings')?.token || '' };
@@ -756,34 +807,36 @@ async function saveSettings(): Promise<void> {
   const s = readSettings();
   if (!s) return;
   if (!s.token) {
-    settingsMsg('Paste your token first.', 'bad');
+    settingsMsg(pasteToken(), 'bad');
     $('#s-token')?.focus();
     return;
   }
   try {
     await svc.store.set('settings', s);
   } catch {
-    settingsMsg('Could not save on this phone.', 'bad');
+    settingsMsg(tr('Could not save on this phone.', 'Impossible d’enregistrer sur ce téléphone.'), 'bad');
     return;
   }
   const tk = $<HTMLInputElement>('#s-token');
   if (tk) tk.value = '';
-  settingsMsg('Saved. Syncing…');
+  settingsMsg(tr('Saved. Syncing…', 'Enregistré. Synchro…'));
   await svc.sync.run();
   if (st.view !== 'set') return;
   paint();
   const p = svc.sync.problem;
-  settingsMsg(p ? p.message : 'Saved and synced.', p ? 'bad' : 'good');
+  settingsMsg(p ? p.message : tr('Saved and synced.', 'Enregistré et synchronisé.'), p ? 'bad' : 'good');
 }
+
+const pasteToken = (): string => tr('Paste your token first.', 'Colle d’abord ton token.');
 
 async function testSettings(): Promise<void> {
   const s = readSettings();
   if (!s) return;
   if (!s.token) {
-    settingsMsg('Paste your token first.', 'bad');
+    settingsMsg(pasteToken(), 'bad');
     return;
   }
-  settingsMsg('Testing…');
+  settingsMsg(tr('Testing…', 'Test en cours…'));
   const r = await testConnection(s);
   settingsMsg(r.text + (r.warn ? ' ' + r.warn : ''), r.ok && !r.warn ? 'good' : 'bad');
 }
@@ -793,7 +846,15 @@ async function forgetToken(): Promise<void> {
   await svc.store.set('settings', { owner: s?.owner ?? '', repo: s?.repo ?? 'training-data', token: '' });
   await svc.sync.run();
   paint();
-  toast('Token removed from this phone');
+  toast(tr('Token removed from this phone', 'Token retiré de ce téléphone'));
+}
+
+/** Settings → Language: kept on this phone, the screen redrawn at once. */
+function chooseLang(l: string): void {
+  if (setLang(l) === document.documentElement.lang) return;
+  svc.store.set('lang', lang()).catch(storageError);
+  paintChrome();
+  paint();
 }
 
 // Events
@@ -809,7 +870,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.confirm && !b.classList.contains('armed')) {
     b.classList.add('armed');
     b.dataset.label = b.textContent ?? '';
-    b.textContent = 'Tap again to confirm';
+    b.textContent = tr('Tap again to confirm', 'Touche encore pour confirmer');
     setTimeout(() => {
       if (b.isConnected && b.classList.contains('armed')) {
         b.classList.remove('armed');
@@ -841,7 +902,7 @@ document.addEventListener('click', (e) => {
       const s = boxingSession(newId(), today());
       put(s);
       paint();
-      toast('Boxing 20 min logged', () => {
+      toast(tr('Boxing 20 min logged', 'Noté : Boxe 20 min'), () => {
         del(s.id);
         paint();
       });
@@ -854,7 +915,7 @@ document.addEventListener('click', (e) => {
     case 'drop':
       clearDraft();
       paint();
-      toast('Discarded');
+      toast(discarded());
       break;
     case 'open':
       openSession(b.dataset.id ?? '');
@@ -962,7 +1023,7 @@ document.addEventListener('click', (e) => {
       g.ex.splice(i, 1);
       paintExs();
       keepDraft();
-      toast('Removed ' + ex.name, () => {
+      toast(tr('Removed ', 'Retiré : ') + ex.name, () => {
         const d = gymDraft();
         if (d) {
           d.ex.splice(i, 0, ex);
@@ -996,7 +1057,7 @@ document.addEventListener('click', (e) => {
     case 'discard':
       clearDraft();
       leaveScreen('today');
-      toast('Discarded');
+      toast(discarded());
       break;
     case 'delete': {
       const d = st.draft;
@@ -1006,7 +1067,7 @@ document.addEventListener('click', (e) => {
       clearDraft();
       leaveScreen('log');
       if (orig)
-        toast('Session deleted', () => {
+        toast(tr('Session deleted', 'Séance supprimée'), () => {
           put(orig);
           paint();
         });
@@ -1042,7 +1103,8 @@ document.addEventListener('click', (e) => {
       put(s);
       closeSheet();
       paint();
-      toast(q.edit ? 'Changes saved' : q.tpl + (s.min ? ' ' + s.min + ' min' : '') + ' logged');
+      const what = lab(q.tpl) + (s.min ? ' ' + s.min + ' min' : '');
+      toast(q.edit ? changesSaved() : tr(what + ' logged', 'Noté : ' + what));
       break;
     }
     case 'qdel': {
@@ -1053,7 +1115,7 @@ document.addEventListener('click', (e) => {
       closeSheet();
       paint();
       if (o)
-        toast('Deleted', () => {
+        toast(tr('Deleted', 'Supprimé'), () => {
           put(o);
           paint();
         });
@@ -1094,6 +1156,9 @@ document.addEventListener('click', (e) => {
       break;
     case 'reload':
       void updateSW?.(true);
+      break;
+    case 'lang':
+      chooseLang(v);
       break;
     case 'pref': {
       const k = b.dataset.k,
@@ -1200,11 +1265,19 @@ async function boot(): Promise<void> {
   try {
     store = await Store.open();
   } catch {
-    ($('#main') as HTMLElement).innerHTML =
-      '<div class="band"><div class="wrap"><p>Training tracker</p><h1>Storage unavailable</h1></div></div><div class="wrap"><p class="empty">This browser does not let the app save data. Open it in Chrome or Safari, outside a private tab.</p></div>';
+    ($('#main') as HTMLElement).innerHTML = `<div class="band"><div class="wrap"><p>${appName()}</p><h1>${tr(
+      'Storage unavailable',
+      'Stockage indisponible',
+    )}</h1></div></div><div class="wrap"><p class="empty">${tr(
+      'This browser does not let the app save data. Open it in Chrome or Safari, outside a private tab.',
+      'Ce navigateur ne permet pas à l’app d’enregistrer des données. Ouvre-la dans Chrome ou Safari, hors navigation privée.',
+    )}</p></div>`;
     return;
   }
   svc.store = store;
+  // French unless English was chosen in Settings.
+  setLang(store.get('lang'));
+  paintChrome();
   if (link.theme || link.repo) await store.set('link', { ...store.get<Link>('link'), ...link }).catch(() => undefined);
   svc.sync = new SyncEngine({ store, onChange: onSync, online: () => navigator.onLine });
   const d = store.get<Draft>('draft');

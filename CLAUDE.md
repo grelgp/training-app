@@ -7,8 +7,9 @@ README.md first.
 ## Layout
 
 - `src/core/`: pure logic, ported from the prototype: dates, formatting, coach.json parsing,
-  workout drafts, saving, progress, `session.ts` (the exact file layout) and `theme.ts` (the
-  colour, from coach.json's `theme` or a setup link `?theme=purple&repo=…`).
+  workout drafts, saving, progress, `session.ts` (the exact file layout), `theme.ts` (the
+  colour, from coach.json's `theme` or a setup link `?theme=purple&repo=…`) and `i18n.ts`
+  (the language: `tr(en, fr)`, `pl()` for plurals, `dec()` for the decimal comma).
 - `src/data/`: `store.ts` (IndexedDB mirrored in memory: sessions, outbox, kv),
   `github.ts` (REST client), `sync.ts` (push the outbox, then pull the tree and coach.json),
   `importer.ts` ("Import from Garmin": start the training-data repo's Import runs workflow,
@@ -30,6 +31,11 @@ README.md first.
 - No personal data in this public repo: fixtures are invented. `npm run check:secrets` fails
   on tokens, the git email, and text from `data-repo/`.
 - Wording follows the prototype. Tap targets are at least 44 × 44 px.
+- The app is in French by default, English in Settings (kv `lang`). Every visible text goes
+  through `tr('English', 'Français')` (French: tutoiement, ’ for apostrophes; `tr` adds the
+  non-breaking spaces before `:;?!`). Only the display changes: session files, commit messages
+  and stored values (`tpl`, run types, units) stay in English, and coach.json text shows as
+  written. Unit tests set English in `beforeAll`; the e2e tests run in French.
 - An app update never interrupts a workout: Reload is offered only on Today and Settings.
 - It runs on Android (Chrome) and iPhone (Safari, from the Home Screen): no vibration on iPhone,
   and every screen needs a visible way back, since iPhones have no Back button.

@@ -20,7 +20,7 @@ export default defineConfig({
     deviceScaleFactor: 2,
     isMobile: true,
     hasTouch: true,
-    locale: 'en-GB',
+    locale: 'fr-FR',
     timezoneId: 'Europe/Paris',
     // The service worker would answer fetches itself; only the pwa project needs it.
     serviceWorkers: 'block',

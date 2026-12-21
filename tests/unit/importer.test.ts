@@ -1,9 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { setLang } from '../../src/core/i18n';
 import { IMPORT_PATH, importRuns } from '../../src/data/importer';
 import { Store } from '../../src/data/store';
 import { SyncEngine, testConnection } from '../../src/data/sync';
 import { FakeGitHub } from '../support/fake-github';
 import { IMPORTED_ID, importedPath, importedRun, importerFile, repoFiles } from '../support/fixtures';
+
+// These tests check the English wording; i18n.test.ts checks French, the default.
+beforeAll(() => {
+  setLang('en');
+});
 
 let n = 0;
 

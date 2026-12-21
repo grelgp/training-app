@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { setLang } from '../../src/core/i18n';
 import { Store } from '../../src/data/store';
 import { GitHub } from '../../src/data/github';
 import { SyncEngine, ago, statusText, testConnection } from '../../src/data/sync';
@@ -8,6 +9,11 @@ import { boxingSession } from '../../src/core/save';
 import type { Session } from '../../src/core/types';
 import { FakeGitHub } from '../support/fake-github';
 import { coachText, repoFiles } from '../support/fixtures';
+
+// These tests check the English wording; i18n.test.ts checks French, the default.
+beforeAll(() => {
+  setLang('en');
+});
 
 let n = 0;
 let clock = Date.UTC(2026, 11, 16, 12);

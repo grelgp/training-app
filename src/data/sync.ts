@@ -4,6 +4,7 @@
 // A session file on GitHub wins over local data unless the local copy is still in the outbox.
 
 import { parseCoach } from '../core/coach';
+import { pl, tr } from '../core/i18n';
 import { commitMessage, idFromPath, normalizeSession, serializeSession, sessionPath } from '../core/session';
 import type { Session } from '../core/types';
 import { GitHub, GitHubError } from './github';
@@ -15,63 +16,111 @@ export type ProblemKind = 'notoken' | 'auth' | 'forbidden' | 'notfound' | 'ratel
 
 export interface Problem {
   kind: ProblemKind;
-  message: string;
+  /** In the app's language at the time it is read. */
+  readonly message: string;
 }
 
 /** Problems the user has to fix in Settings or on GitHub; the others fix themselves. */
 export const NEEDS_USER: readonly ProblemKind[] = ['notoken', 'auth', 'forbidden', 'notfound'];
 
-export const NO_TOKEN: Problem = {
-  kind: 'notoken',
-  message: 'Add your GitHub token in Settings to sync. Sessions stay on this phone until then.',
-};
+const problem = (kind: ProblemKind, text: () => string): Problem => ({
+  kind,
+  get message() {
+    return text();
+  },
+});
+
+export const NO_TOKEN: Problem = problem('notoken', () =>
+  tr(
+    'Add your GitHub token in Settings to sync. Sessions stay on this phone until then.',
+    'Ajoute ton token GitHub dans Réglages pour synchroniser. Les séances restent sur ce téléphone en attendant.',
+  ),
+);
+
+/** What coach.json's last sync said, kept on the phone: shown as a warning in the app's language. */
+export type CoachNote = { kind: 'missing' } | { kind: 'none' } | { kind: 'error'; error: string; have: boolean };
+
+export function coachNoteText(n: CoachNote | string): string {
+  // Before the app had languages, the warning was kept as English text.
+  if (typeof n === 'string') return n;
+  if (n.kind === 'missing')
+    return tr(
+      'coach.json is missing from the repo, so the app keeps the last copy.',
+      'coach.json n’est plus dans le dépôt : l’app garde la dernière copie.',
+    );
+  if (n.kind === 'none') return tr('There is no coach.json in the repo yet.', 'Il n’y a pas encore de coach.json dans le dépôt.');
+  return n.have
+    ? tr(
+        `coach.json has an error (${n.error}), so the app keeps using the last good copy.`,
+        `coach.json contient une erreur (${n.error}) : l’app garde la dernière copie valide.`,
+      )
+    : tr(
+        `coach.json has an error (${n.error}), so the plan cannot load yet.`,
+        `coach.json contient une erreur (${n.error}) : le plan ne peut pas encore se charger.`,
+      );
+}
 
 const SESSION_RE = /^sessions\/.+\.json$/;
 /** A file this phone wrote in the last 2 minutes is trusted over the tree, which can lag right after a write. */
 const FRESH_MS = 120_000;
 
 export function problemFor(e: unknown, s: Settings | null): Problem {
-  const repo = s ? `${s.owner}/${s.repo}` : 'the repo';
+  const repo = (): string => (s ? `${s.owner}/${s.repo}` : tr('the repo', 'le dépôt'));
   if (e instanceof GitHubError)
     switch (e.kind) {
       case 'network':
-        return {
-          kind: 'offline',
-          message: 'Offline. Sessions are kept on this phone and sync when the connection is back.',
-        };
+        return problem('offline', () =>
+          tr(
+            'Offline. Sessions are kept on this phone and sync when the connection is back.',
+            'Hors ligne. Les séances sont gardées sur ce téléphone et se synchronisent au retour de la connexion.',
+          ),
+        );
       case 'auth':
-        return {
-          kind: 'auth',
-          message:
+        return problem('auth', () =>
+          tr(
             'GitHub rejected the token: it may have expired or been revoked. Paste a new one in Settings. Sessions stay on this phone.',
-        };
+            'GitHub a refusé le token : il a peut-être expiré ou été révoqué. Colles-en un nouveau dans Réglages. Les séances restent sur ce téléphone.',
+          ),
+        );
       case 'forbidden':
-        return {
-          kind: 'forbidden',
-          message: `The token can't write to ${repo}. Give it Contents: Read and write, then sync again.`,
-        };
+        return problem('forbidden', () =>
+          tr(
+            `The token can't write to ${repo()}. Give it Contents: Read and write, then sync again.`,
+            `Le token ne peut pas écrire dans ${repo()}. Donne-lui Contents: Read and write, puis relance la synchro.`,
+          ),
+        );
       case 'notfound':
-        return { kind: 'notfound', message: `Can't find ${repo}, or the token has no access to it. Check Settings.` };
+        return problem('notfound', () =>
+          tr(
+            `Can't find ${repo()}, or the token has no access to it. Check Settings.`,
+            `${repo()} introuvable, ou le token n’y a pas accès. Vérifie les Réglages.`,
+          ),
+        );
       case 'ratelimit':
-        return { kind: 'ratelimit', message: 'GitHub rate limit reached. Sync resumes later.' };
+        return problem('ratelimit', () =>
+          tr('GitHub rate limit reached. Sync resumes later.', 'Limite de requêtes GitHub atteinte. La synchro reprendra plus tard.'),
+        );
       case 'server':
-        return { kind: 'server', message: 'GitHub is having trouble. Sync will retry.' };
+        return problem('server', () => tr('GitHub is having trouble. Sync will retry.', 'GitHub a des soucis. La synchro réessaiera.'));
       default:
-        return { kind: 'other', message: `Sync failed (HTTP ${e.status}). It will retry.` };
+        return problem('other', () =>
+          tr(`Sync failed (HTTP ${e.status}). It will retry.`, `Échec de la synchro (HTTP ${e.status}). Elle réessaiera.`),
+        );
     }
-  return { kind: 'other', message: 'Sync failed. It will retry.' };
+  return problem('other', () => tr('Sync failed. It will retry.', 'Échec de la synchro. Elle réessaiera.'));
 }
 
 export function ago(ms: number): string {
-  if (ms < 45_000) return 'just now';
+  if (ms < 45_000) return tr('just now', 'à l’instant');
   const m = Math.round(ms / 60_000);
-  if (m < 60) return m + ' min ago';
+  if (m < 60) return tr(m + ' min ago', 'il y a ' + m + ' min');
   const h = Math.round(ms / 3_600_000);
-  if (h < 36) return h + ' h ago';
-  return Math.round(ms / 86_400_000) + ' days ago';
+  if (h < 36) return tr(h + ' h ago', 'il y a ' + h + ' h');
+  const d = Math.round(ms / 86_400_000);
+  return tr(d + ' days ago', 'il y a ' + d + ' jours');
 }
 
-export const changes = (n: number): string => n + (n === 1 ? ' change' : ' changes');
+export const changes = (n: number): string => n + ' ' + pl(n, 'change', 'changes', 'modification', 'modifications');
 
 export interface SyncState {
   busy: boolean;
@@ -82,18 +131,19 @@ export interface SyncState {
 
 /** The quiet sync indicator: "Synced 2 min ago", "3 changes waiting", "Offline"… */
 export function statusText(x: SyncState, now: number): string {
-  if (x.busy) return 'Syncing…';
+  if (x.busy) return tr('Syncing…', 'Synchro…');
   const n = x.pending,
-    k = x.problem?.kind;
-  if (k === 'notoken') return 'Not connected';
-  if (k === 'auth') return 'Token rejected';
-  if (k === 'forbidden') return 'No write access';
-  if (k === 'notfound') return 'Repo not found';
-  if (k === 'offline') return n ? `Offline · ${n} waiting` : 'Offline';
-  if (k === 'ratelimit') return n ? `Rate limited · ${n} waiting` : 'Rate limited';
-  if (n) return changes(n) + ' waiting';
-  if (k) return 'Sync failed';
-  return x.lastOk ? 'Synced ' + ago(now - x.lastOk) : 'Not synced yet';
+    k = x.problem?.kind,
+    waiting = tr(`${n} waiting`, `${n} en attente`);
+  if (k === 'notoken') return tr('Not connected', 'Non connecté');
+  if (k === 'auth') return tr('Token rejected', 'Token refusé');
+  if (k === 'forbidden') return tr('No write access', 'Pas d’accès en écriture');
+  if (k === 'notfound') return tr('Repo not found', 'Dépôt introuvable');
+  if (k === 'offline') return tr('Offline', 'Hors ligne') + (n ? ' · ' + waiting : '');
+  if (k === 'ratelimit') return tr('Rate limited', 'Limite atteinte') + (n ? ' · ' + waiting : '');
+  if (n) return tr(changes(n) + ' waiting', waiting);
+  if (k) return tr('Sync failed', 'Échec de la synchro');
+  return x.lastOk ? tr('Synced ', 'Synchro ') + ago(now - x.lastOk) : tr('Not synced yet', 'Pas encore synchronisé');
 }
 
 async function pool<T>(items: T[], n: number, f: (x: T) => Promise<void>): Promise<void> {
@@ -143,7 +193,8 @@ export class SyncEngine {
   }
 
   get coachWarning(): string | null {
-    return this.d.store.get<string>('coachWarning') ?? null;
+    const n = this.d.store.get<CoachNote | string>('coachWarning');
+    return n ? coachNoteText(n) : null;
   }
 
   settings(): Settings | null {
@@ -296,10 +347,7 @@ export class SyncEngine {
     const st = this.d.store,
       have = !!st.get('coach');
     if (!sha) {
-      await st.set(
-        'coachWarning',
-        have ? 'coach.json is missing from the repo, so the app keeps the last copy.' : 'There is no coach.json in the repo yet.',
-      );
+      await st.set('coachWarning', { kind: have ? 'missing' : 'none' } satisfies CoachNote);
       return;
     }
     if (sha === st.get<string>('coachSha')) {
@@ -316,10 +364,7 @@ export class SyncEngine {
       await st.del('coachWarning');
     } else {
       await st.set('coachBadSha', sha);
-      await st.set(
-        'coachWarning',
-        `coach.json has an error (${r.error}), so ${have ? 'the app keeps using the last good copy' : 'the plan cannot load yet'}.`,
-      );
+      await st.set('coachWarning', { kind: 'error', error: r.error, have } satisfies CoachNote);
     }
   }
 }
@@ -337,12 +382,23 @@ export async function testConnection(
     const n = entries.filter((e) => SESSION_RE.test(e.path)).length;
     const coach = entries.some((e) => e.path === 'coach.json');
     const importer = entries.some((e) => e.path === IMPORT_PATH);
+    const name = info.fullName || s.owner + '/' + s.repo;
     return {
       ok: true,
-      text: `Connected to ${info.fullName || s.owner + '/' + s.repo} · ${n} session file${n === 1 ? '' : 's'} · ${coach ? 'coach.json found' : 'no coach.json yet'}${importer ? ' · run import set up' : ''}`,
+      text:
+        tr(`Connected to ${name} · `, `Connecté à ${name} · `) +
+        n +
+        ' ' +
+        pl(n, 'session file', 'session files', 'fichier de séance', 'fichiers de séance') +
+        ' · ' +
+        (coach ? tr('coach.json found', 'coach.json trouvé') : tr('no coach.json yet', 'pas encore de coach.json')) +
+        (importer ? tr(' · run import set up', ' · import des courses en place') : ''),
       warn: info.private
         ? undefined
-        : 'This repo is public, so anyone can read your training log. Make it private in its GitHub settings.',
+        : tr(
+            'This repo is public, so anyone can read your training log. Make it private in its GitHub settings.',
+            'Ce dépôt est public : n’importe qui peut lire ton journal d’entraînement. Rends-le privé dans ses réglages GitHub.',
+          ),
     };
   } catch (e) {
     return { ok: false, text: problemFor(e, s).message };

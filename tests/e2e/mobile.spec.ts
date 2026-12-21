@@ -1,5 +1,6 @@
 // Mobile check at 360 px (the narrowest common Android width), light and dark: every screen and
-// sheet must fit the width and every visible tap target must be at least 44 × 44 px.
+// sheet must fit the width, with every button's text inside the button, and every visible tap
+// target must be at least 44 × 44 px.
 // Screenshots go to test-results/screens/.
 
 import { expect, test } from '@playwright/test';
@@ -36,6 +37,11 @@ function audit(): Report {
     if (r && (r.left < -0.5 || r.right > W + 0.5)) overflow.push(`${desc(el)} spans ${Math.round(r.left)}–${Math.round(r.right)} of ${W}`);
   }
   if (document.documentElement.scrollWidth > W) overflow.push(`page scrolls sideways: ${document.documentElement.scrollWidth} > ${W}`);
+  // A label wider than its own button spills onto its neighbours (the sync pill cuts its text on purpose).
+  for (const el of document.querySelectorAll('button')) {
+    if (!shown(el) || getComputedStyle(el).overflow === 'hidden') continue;
+    if (el.scrollWidth > el.clientWidth + 1) overflow.push(`${desc(el)}: its text is ${el.scrollWidth} px wide, the button ${el.clientWidth} px`);
+  }
   const small: string[] = [];
   for (const el of document.querySelectorAll('button, input, textarea, select, a[href], [data-a]')) {
     const r = shown(el);
@@ -83,7 +89,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await check(page, '05-progress', scheme);
     await page.locator('#nav button[data-v="set"]').click();
     await page.locator('button[data-a="stest"]').click();
-    await expect(page.locator('#s-msg')).toContainText('Connected to tester/training-data');
+    await expect(page.locator('#s-msg')).toContainText('Connecté à tester/training-data');
     await check(page, '06-settings', scheme);
     await page.locator('#nav button[data-v="today"]').click();
 
@@ -108,7 +114,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.locator('button[data-a="finish"]').click();
     await check(page, '10-sheet-finish', scheme, sheet);
     await page.locator('button[data-a="save"]').click();
-    await expect(page.locator('#toast')).toContainText('Gym A saved');
+    await expect(page.locator('#toast')).toContainText('Enregistré : Gym A');
 
     await page.locator('button[data-a="pick"][data-t="Cal push"]').click();
     await check(page, '10b-cal-editor', scheme);
@@ -120,13 +126,13 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.locator('button[data-a="hcancel"]').click();
     await page.locator('button[data-a="tick"][data-i="0"][data-j="0"]').click();
     await page.locator('button[data-a="leave"]').click();
-    await expect(page.locator('#rrest')).toHaveText('Rest 1:00 · Wall handstand hold');
+    await expect(page.locator('#rrest')).toHaveText('Repos 1:00 · Wall handstand hold');
     await check(page, '11-today-resume', scheme);
     await page.locator('button[data-a="pick"][data-t="Run"]').click();
     await check(page, '12-sheet-unfinished', scheme, sheet);
     await page.locator('button[data-a="cnew"]').click();
     await page.locator('button[data-a="cnew"]').click();
-    await expect(page.locator('.ed-h b')).toHaveText('Run');
+    await expect(page.locator('.ed-h b')).toHaveText('Course');
     await page.locator('#r-mm').fill('36');
     await page.locator('#r-ss').fill('40');
     await check(page, '13-run', scheme);
@@ -135,7 +141,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.locator('#r-ss').fill('58');
     await check(page, '14-run-intervals', scheme);
     await page.locator('button[data-a="saverun"]').click();
-    await expect(page.locator('#toast')).toContainText('Run saved');
+    await expect(page.locator('#toast')).toContainText('Course enregistrée');
     await check(page, '15-today-done', scheme);
 
     // Import from Garmin: a run comes in from the watch, and its card asks for the effort.
@@ -143,15 +149,15 @@ for (const scheme of ['light', 'dark'] as const) {
     gh.onRunComplete = () => gh.write(importedPath(TODAY), importedRun(TODAY));
     await page.locator('button[data-a="pick"][data-t="Run"]').click();
     await page.locator('button[data-a="import"]').click();
-    await expect(page.locator('#imp .smsg')).toHaveText('Importing from Garmin… about a minute.');
+    await expect(page.locator('#imp .smsg')).toHaveText('Import depuis Garmin… environ une minute.');
     await check(page, '16-run-importing', scheme);
-    await expect(page.locator('#toast')).toContainText('Intervals run imported', { timeout: 10_000 });
+    await expect(page.locator('#toast')).toContainText('Course importée : Fractionné', { timeout: 10_000 });
     await check(page, '17-today-imported', scheme);
 
     // A revoked token: the pill and a note say what to do.
     gh.token = 'a-new-token-not-on-the-phone';
     await page.locator('.pill').first().click();
-    await expect(page.locator('.pill').first()).toHaveText('Token rejected');
+    await expect(page.locator('.pill').first()).toHaveText('Token refusé');
     await check(page, '18-today-token-rejected', scheme);
   });
 }

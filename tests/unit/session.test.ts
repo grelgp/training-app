@@ -9,6 +9,7 @@ import {
   sessionPath,
 } from '../../src/core/session';
 import { boxingSession, gymSession, quickSession, runSession } from '../../src/core/save';
+import { setLang } from '../../src/core/i18n';
 import { draftFrom } from '../../src/core/draft';
 import type { DEx, GymDraft, RunDraft } from '../../src/core/draft';
 import type { Session } from '../../src/core/types';
@@ -276,11 +277,18 @@ describe('saving drafts as sessions', () => {
     expect((t as Session).run).not.toHaveProperty('hr');
   });
 
-  it('says what is missing', () => {
-    expect(runSession(fixtureCoach(), runDraft({ type: 'Intervals', reps: '6', rm: '800' }))).toBe(
-      'Add reps, rep distance and time per rep.',
-    );
-    expect(runSession(fixtureCoach(), runDraft({ km: '5' }))).toBe('Add distance and time.');
+  it('says what is missing, in the app\'s language', () => {
+    const intervals = () => runSession(fixtureCoach(), runDraft({ type: 'Intervals', reps: '6', rm: '800' }));
+    const easy = () => runSession(fixtureCoach(), runDraft({ km: '5' }));
+    expect(intervals()).toBe('Ajoute les répétitions, la distance et le temps par rép.');
+    expect(easy()).toBe('Ajoute la distance et le temps.');
+    setLang('en');
+    try {
+      expect(intervals()).toBe('Add reps, rep distance and time per rep.');
+      expect(easy()).toBe('Add distance and time.');
+    } finally {
+      setLang('fr');
+    }
   });
 
   it('saves boxing and other sports', () => {

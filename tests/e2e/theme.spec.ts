@@ -37,7 +37,7 @@ test('a setup link colours the app purple and fills in the repo name', async ({ 
   await page.locator('#s-owner').fill(gh.owner);
   await page.locator('#s-token').fill(gh.token);
   await page.locator('button[data-a="ssave"]').click();
-  await expect(page.locator('#s-msg')).toHaveText('Saved and synced.');
+  await expect(page.locator('#s-msg')).toHaveText('Enregistré et synchronisé.');
   expect([...repos]).toEqual(['training-data-sam']);
   // The fixture's coach.json sets no colour, so the link's stays.
   await expect(html).toHaveAttribute('data-accent', 'purple');
@@ -59,7 +59,7 @@ test("coach.json's theme colours the app, and wins over the setup link", async (
   // Back to red in coach.json, even with a purple setup link.
   gh.write('coach.json', coachText().replace('"v": 1,', '"v": 1,\n  "theme": "red",'));
   await page.goto('./?theme=purple');
-  await expect(page.locator('.pill').first()).toHaveText('Synced just now');
+  await expect(page.locator('.pill').first()).toHaveText('Synchro à l’instant');
   await expect(html).not.toHaveAttribute('data-accent');
   expect(await bandColour(page)).toBe(RED);
   await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute('content', '#c93a1c');

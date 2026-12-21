@@ -3,6 +3,7 @@
 // commits them as session files; it also runs every hour on its own. Its setup is in the
 // training-data README, "Runs from your watch".
 
+import { tr } from '../core/i18n';
 import type { Session } from '../core/types';
 import { GitHub, GitHubError } from './github';
 import type { FetchFn, WorkflowRun } from './github';
@@ -34,25 +35,34 @@ export function importProblem(e: unknown, s: Settings): string {
   if (e instanceof GitHubError)
     switch (e.kind) {
       case 'network':
-        return 'Offline. Try again when the connection is back.';
+        return tr('Offline. Try again when the connection is back.', 'Hors ligne. Réessaie quand la connexion sera revenue.');
       case 'auth':
-        return 'GitHub rejected the token: paste a new one in Settings.';
+        return tr('GitHub rejected the token: paste a new one in Settings.', 'GitHub a refusé le token : colles-en un nouveau dans Réglages.');
       case 'forbidden':
-        return `The token can't start the import. On GitHub, give it Actions: Read and write for ${s.repo}, then try again.`;
+        return tr(
+          `The token can't start the import. On GitHub, give it Actions: Read and write for ${s.repo}, then try again.`,
+          `Le token ne peut pas lancer l’import. Sur GitHub, donne-lui Actions: Read and write pour ${s.repo}, puis réessaie.`,
+        );
       case 'notfound':
-        return `There is no Import runs workflow in ${s.owner}/${s.repo}, or the token can't see it.`;
+        return tr(
+          `There is no Import runs workflow in ${s.owner}/${s.repo}, or the token can't see it.`,
+          `Pas de workflow Import runs dans ${s.owner}/${s.repo}, ou le token ne le voit pas.`,
+        );
       case 'ratelimit':
-        return 'GitHub rate limit reached. Try again later.';
+        return tr('GitHub rate limit reached. Try again later.', 'Limite de requêtes GitHub atteinte. Réessaie plus tard.');
       default:
-        return `The import could not start (HTTP ${e.status}). Try again later.`;
+        return tr(
+          `The import could not start (HTTP ${e.status}). Try again later.`,
+          `L’import n’a pas pu démarrer (HTTP ${e.status}). Réessaie plus tard.`,
+        );
     }
-  return 'The import could not start. Try again later.';
+  return tr('The import could not start. Try again later.', 'L’import n’a pas pu démarrer. Réessaie plus tard.');
 }
 
 /** Start the workflow, wait for its run, sync, and return the runs that came in. */
 export async function importRuns(d: ImportDeps): Promise<ImportResult> {
   const s = d.sync.settings();
-  if (!s) return { ok: false, message: 'Add your GitHub token in Settings first.' };
+  if (!s) return { ok: false, message: tr('Add your GitHub token in Settings first.', 'Ajoute d’abord ton token GitHub dans Réglages.') };
   const gh = new GitHub(s, d.fetchFn, d.api),
     sleep = d.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   let run: WorkflowRun | null = null;
@@ -60,7 +70,7 @@ export async function importRuns(d: ImportDeps): Promise<ImportResult> {
     const before = await gh.lastDispatchRun(IMPORT_WORKFLOW);
     const { defaultBranch } = await gh.repoInfo();
     await gh.dispatch(IMPORT_WORKFLOW, defaultBranch);
-    d.onStep?.('Importing from Garmin… about a minute.');
+    d.onStep?.(tr('Importing from Garmin… about a minute.', 'Import depuis Garmin… environ une minute.'));
     for (let i = 0; i < POLLS; i++) {
       await sleep(i ? POLL_MS : FIRST_MS);
       const r = await gh.lastDispatchRun(IMPORT_WORKFLOW);
@@ -73,10 +83,21 @@ export async function importRuns(d: ImportDeps): Promise<ImportResult> {
     return { ok: false, message: importProblem(e, s) };
   }
   if (!run || run.status !== 'completed')
-    return { ok: false, message: 'The import is still running on GitHub. Your runs show up at the next sync.', url: run?.url };
+    return {
+      ok: false,
+      message: tr(
+        'The import is still running on GitHub. Your runs show up at the next sync.',
+        'L’import tourne encore sur GitHub. Tes courses arriveront à la prochaine synchro.',
+      ),
+      url: run?.url,
+    };
   if (run.conclusion !== 'success')
-    return { ok: false, message: 'The import failed on GitHub. Its log says why.', url: run.url };
-  d.onStep?.('Syncing…');
+    return {
+      ok: false,
+      message: tr('The import failed on GitHub. Its log says why.', 'L’import a échoué sur GitHub. Son journal dit pourquoi.'),
+      url: run.url,
+    };
+  d.onStep?.(tr('Syncing…', 'Synchro…'));
   const known = new Set(d.store.merged().map((x) => x.id));
   await d.sync.run();
   if (d.sync.problem) return { ok: false, message: d.sync.problem.message };

@@ -28,7 +28,7 @@ test('installable, and opens offline after the first visit', async ({ baseURL },
     expect(app.errors).toEqual([]);
     const manifest = JSON.parse(app.data ?? '{}') as Record<string, unknown>;
     expect(manifest).toMatchObject({
-      name: 'Training tracker',
+      name: 'Suivi d’entraînement',
       short_name: 'Training',
       display: 'standalone',
       start_url: '/training-app/',
@@ -38,8 +38,8 @@ test('installable, and opens offline after the first visit', async ({ baseURL },
     // Offline: the service worker serves the page, scripts, styles and fonts.
     await ctx.setOffline(true);
     await page.reload();
-    await expect(page.locator('.band h1')).toHaveText('Training tracker');
-    await expect(page.locator('.pill').first()).toHaveText('Not connected');
+    await expect(page.locator('.band h1')).toHaveText('Suivi d’entraînement');
+    await expect(page.locator('.pill').first()).toHaveText('Non connecté');
     await expect(page.locator('#nav button')).toHaveCount(4);
     const fonts = await page.evaluate(async () => {
       await document.fonts.ready;
@@ -47,7 +47,7 @@ test('installable, and opens offline after the first visit', async ({ baseURL },
     });
     expect(fonts).toEqual(expect.arrayContaining(['Barlow 400', 'Barlow Condensed 700']));
     await page.locator('#nav button[data-v="log"]').click();
-    await expect(page.locator('.band h1')).toHaveText('History');
+    await expect(page.locator('.band h1')).toHaveText('Historique');
     expect(errors).toEqual([]);
   } finally {
     await ctx.close();
