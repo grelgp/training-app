@@ -111,6 +111,14 @@ for (const scheme of ['light', 'dark'] as const) {
     for (let k = 0; k < 8; k++) await page.locator('button[data-a="radj"][data-v="-15"]').click();
     await expect(page.locator('#rest')).toHaveClass(/over/);
     await check(page, '09b-rest-over', scheme, sheet);
+    // The exercise picker: a group, a name picked, then a search with a new name.
+    await page.locator('button[data-a="pkopen"]').click();
+    await page.locator('#pk-l button[data-a="pksel"]').first().click();
+    await check(page, '09c-picker', scheme, sheet);
+    await page.locator('#pk-q').fill('Développé incliné haltères');
+    await check(page, '09d-picker-search', scheme, sheet);
+    await back();
+    await expect(page.locator('#sheet')).toBeHidden();
     await page.locator('button[data-a="finish"]').click();
     await check(page, '10-sheet-finish', scheme, sheet);
     await page.locator('button[data-a="save"]').click();
@@ -181,6 +189,10 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.locator('button[data-a="tick"][data-i="0"][data-j="0"]').click();
     await expect(page.locator('#rest')).toBeVisible();
     await check(page, 'p4-gym-editor', scheme);
+    await page.locator('button[data-a="pkopen"]').click();
+    await page.locator('#pk-l button[data-a="pksel"]').first().click();
+    await check(page, 'p4b-picker', scheme, sheet);
+    await page.locator('button[data-a="pkclose"]').click();
     await page.locator('button[data-a="leave"]').click();
     await page.locator('button[data-a="pick"][data-t="Cal push"]').click();
     await page.locator('button[data-a="cnew"]').click();

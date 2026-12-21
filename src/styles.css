@@ -102,9 +102,7 @@ td.hit{color:var(--accent);font-weight:700}
 .ex-f .sp{flex:1}
 .sm{min-height:44px;min-width:44px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:0 12px;font-weight:600}
 .sm.strong{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.addx label{margin:0}
-.addr{display:flex;gap:8px;margin-top:8px}
-.addr input{flex:1;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-size:17px}
+.addb{display:block;width:100%;min-height:56px;margin:12px 0 0;border:1.5px dashed var(--accent);border-radius:14px;background:none;color:var(--accent);font-weight:700;font-size:17px}
 .ed-b{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--panel);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px))}
 .ed-b .wrap{display:flex;align-items:center;gap:12px}
 .ed-b span{flex:1;font-weight:700}
@@ -210,3 +208,31 @@ body[data-view=edit].resting .toast{bottom:calc(150px + env(safe-area-inset-bott
 .tg[aria-checked=true] i{background:var(--accent);box-shadow:none}
 .tg[aria-checked=true] i::after{background:#fff;transform:translateX(18px)}
 .tsep{border-top:1px solid var(--line);margin-top:0;padding-top:14px}
+
+/* Exercise picker: a full-screen sheet with the search and the groups on top, the names in a
+   list that scrolls, and the Add button at the bottom. */
+.sh-b.pk{display:flex;flex-direction:column;height:100vh;height:100dvh;max-height:none;overflow:hidden;border-radius:0;padding:env(safe-area-inset-top,0px) 0 0}
+.pk-h{flex:none;padding:0 16px;border-bottom:1px solid var(--line)}
+.pk-t{display:flex;align-items:center;gap:10px;min-height:60px}
+.sh-b .pk-t h2{flex:1;font-size:26px;margin:0}
+.pk-q{position:relative;margin-bottom:12px}
+.pk-q input{display:block;width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:0 48px 0 12px;font-size:17px;-webkit-appearance:none;appearance:none}
+.pk-q input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.pk-x{position:absolute;top:2px;right:2px;width:44px;height:44px;border:0;background:none;font-size:26px;line-height:1;color:var(--mute)}
+.pk-x[hidden]{display:none}
+.pk-g{display:flex;gap:8px;margin:0 -16px;padding:0 16px 12px;scrollbar-width:none}
+.pk-g[hidden]{display:none}
+.pk-g::-webkit-scrollbar{display:none}
+.pk-g .chip{flex:none;white-space:nowrap}
+.pk-l{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 16px}
+.pkr{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left}
+.pkr .t{flex:1}
+.pkr b{display:block;font-weight:600;font-size:17px;line-height:1.25}
+.pkr small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pkr .ck{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line);color:transparent;font-weight:700}
+.pkr.on .ck{background:var(--accent);box-shadow:none;color:#fff}
+.pkr.new b{color:var(--accent)}
+.pk-l .empty{margin:20px 0 8px}
+.pk-f{flex:none;background:var(--panel);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+.pk-f .pk-s{margin:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-f .wide{margin-top:8px}

@@ -3,10 +3,12 @@
 
 import { cNext, pkind, planFor, profileText } from '../core/coach';
 import { addDays, fmtD, monday, today } from '../core/dates';
-import { counts, extraNames, paceInfo } from '../core/draft';
+import { counts, paceInfo } from '../core/draft';
 import type { DEx, GymDraft, QuickDraft, RunDraft } from '../core/draft';
-import { bw, fmtMin, fmtSet, kindName, lab, mmss, restTxt, runLabel, runName, summary, title, unitName } from '../core/format';
+import { bw, fmtMin, fmtSet, kindName, lab, mmss, restTxt, runLabel, runName, setsLine, summary, title, unitName } from '../core/format';
 import { LANGS, LANG_NAMES, dec, lang, locale, pl, tr } from '../core/i18n';
+import { allNames, findDef, lastDone, newName, pickGroups, sameName, searchNames } from '../core/picker';
+import type { PickGroup } from '../core/picker';
 import { goalRows, liftRows, weekHistory } from '../core/progress';
 import type { Link } from '../core/theme';
 import { READY_CHOICES } from '../core/timer';
@@ -17,6 +19,7 @@ import { esc, kgS, num } from '../core/util';
 import { NEEDS_USER, changes } from '../data/sync';
 import type { Settings } from '../data/store';
 import { prefs, st, svc } from './state';
+import type { Pick } from './state';
 
 export const RPE = [5, 6, 7, 8, 9, 10];
 export const SPORTS = ['Padel', 'Pickleball', 'MTB', 'Other'];
@@ -439,17 +442,74 @@ export function exsHtml(d: GymDraft): string {
 }
 
 export function vEdit(d: GymDraft): string {
-  const names = [
-    ...new Set([
-      ...Object.values(st.coach.templates).flatMap((t) => t.ex.map((e) => e[0])),
-      ...extraNames(),
-      ...st.S.flatMap((s) => (s.ex || []).map((e) => e.name)),
-    ]),
-  ].sort();
   return `<header class="ed-h"><div class="wrap">${back()}<div class="t"><b>${esc(lab(d.tpl))}</b><small id="clock">${d.editing ? esc(editing(d.date)) : tr('Started just now', 'Commencée à l’instant')}</small></div></div></header>
 <div class="wrap pb"><div id="exs">${exsHtml(d)}</div>
-<div class="card addx"><label for="nx">${tr('Add an exercise', 'Ajouter un exercice')}</label><div class="addr"><input id="nx" list="exl" placeholder="${tr('Name, e.g. Dip', 'Nom, ex. Dips')}" autocomplete="off" enterkeyhint="done"><button class="go" data-a="addex">${tr('Add', 'Ajouter')}</button></div><datalist id="exl">${names.map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist></div></div>
+<button class="addb" data-a="pkopen">+ ${tr('Add an exercise', 'Ajouter un exercice')}</button></div>
 <div class="ed-b"><div id="rest" class="restp" hidden><div class="rbar"><i></i></div><div class="wrap"><div class="t"><small aria-live="polite"></small><b role="timer"></b></div><button class="sm" data-a="radj" data-v="-15" aria-label="${tr('15 seconds less', '15 secondes de moins')}">−15</button><button class="sm" data-a="radj" data-v="15" aria-label="${tr('15 seconds more', '15 secondes de plus')}">+15</button><button class="sm" data-a="rskip"></button></div></div><div class="wrap"><span id="setc"></span><button class="go" data-a="finish">${d.editing ? tr('Save…', 'Enregistrer…') : tr('Finish', 'Terminer')}</button></div></div>`;
+}
+
+// The exercise picker: a full-screen sheet over the workout. A search, the groups (recent, each
+// template, others, all) as chips, the names as rows to tick, several at once, and a button that
+// adds them. A name typed that matches nothing becomes a new exercise.
+
+/** The group shown: the one chosen, else the first. */
+export const pickGroup = (p: Pick, groups: PickGroup[]): PickGroup =>
+  groups.find((g) => g.id === p.grp) ?? (groups[0] as PickGroup);
+
+export function pickerHtml(p: Pick, d: GymDraft): string {
+  return `<div class="pk-h"><div class="pk-t"><button class="back" data-a="pkclose">‹ ${tr('Back', 'Retour')}</button><h2 id="pk-n">${tr('Add exercises', 'Ajouter des exercices')}</h2></div>
+<div class="pk-q"><input id="pk-q" type="search" value="${esc(p.q)}" placeholder="${tr('Search, or type a new name', 'Cherche, ou tape un nouveau nom')}" aria-label="${tr('Search exercises', 'Chercher un exercice')}" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="done"><button id="pk-x" class="pk-x" data-a="pkclr" aria-label="${tr('Clear the search', 'Effacer la recherche')}"${p.q ? '' : ' hidden'}>×</button></div>
+<div id="pk-g" class="pk-g scroll"${p.q.trim() ? ' hidden' : ''}>${pickChips(p)}</div></div>
+<div id="pk-l" class="pk-l">${pickList(p, d)}</div>
+<div id="pk-f" class="pk-f">${pickFoot(p)}</div>`;
+}
+
+export function pickChips(p: Pick): string {
+  const groups = pickGroups(st.coach, st.S, p.made),
+    on = pickGroup(p, groups).id;
+  return groups
+    .map((g) => `<button class="chip${g.id === on ? ' on' : ''}" data-a="pkgrp" data-v="${esc(g.id)}" aria-pressed="${g.id === on}">${esc(g.label)}</button>`)
+    .join('');
+}
+
+/** The search's results and the row that creates a new exercise, or the group's names. */
+export function pickList(p: Pick, d: GymDraft): string {
+  const inWk = new Set(d.ex.map((e) => e.name)),
+    last = lastDone(st.S, d.id);
+  const row = (n: string): string => {
+    const on = p.sel.includes(n),
+      l = last.get(n),
+      f = l ? null : findDef(st.coach, n, d.tpl),
+      sub = [
+        inWk.has(n) ? tr('In this workout', 'Déjà dans la séance') : '',
+        l
+          ? fmtD(l.s.date, { day: 'numeric', month: 'short' }) + ' · ' + setsLine(l.e, l.s.kind)
+          : f
+            ? f.def[1] + ' × ' + f.def[2] + ' · ' + lab(f.tpl)
+            : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    return `<button class="pkr${on ? ' on' : ''}" data-a="pksel" data-n="${esc(n)}" aria-pressed="${on}"><span class="t"><b>${esc(n)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="ck" aria-hidden="true">✓</span></button>`;
+  };
+  if (!p.q.trim()) return pickGroup(p, pickGroups(st.coach, st.S, p.made)).names.map(row).join('');
+  const all = allNames(st.coach, st.S, p.made),
+    hits = searchNames(all, p.q);
+  let h = hits.map(row).join('');
+  if (!hits.length) h += `<p class="empty">${tr('No exercise found.', 'Aucun exercice trouvé.')}</p>`;
+  if (!sameName(all, p.q) && newName(p.q))
+    h += `<button class="pkr new" data-a="pknew"><span class="t"><b>${tr('+ Create “', '+ Créer « ')}${esc(newName(p.q))}${tr('”', ' »')}</b><small>${tr(
+      'A new exercise',
+      'Un nouvel exercice',
+    )}</small></span></button>`;
+  return h;
+}
+
+export function pickFoot(p: Pick): string {
+  const n = p.sel.length;
+  if (!n)
+    return `<p class="pk-s mute">${tr('Tap the exercises to pick them, several at once if you like.', 'Touche les exercices pour les choisir, plusieurs à la fois si tu veux.')}</p>`;
+  return `<p class="pk-s">${esc(p.sel.join(', '))}</p><button class="go wide" data-a="pkadd">${tr('Add ', 'Ajouter ')}${n} ${pl(n, 'exercise', 'exercises', 'exercice', 'exercices')}</button>`;
 }
 
 const back = (): string => `<button class="back" data-a="leave">‹ ${tr('Back', 'Retour')}</button>`;

@@ -229,6 +229,88 @@ test('Android back closes sheets and leaves the workout screen instead of quitti
   await expect(page.locator('.resume b')).toHaveText('Gym A en cours');
 });
 
+test('the exercise picker: groups, search, several at once, a new name, and Back', async ({ page }) => {
+  await setup(page, { connect: true });
+  const back = () => page.evaluate(() => history.back());
+  const sheet = page.locator('#sheet-b.pk');
+  const rows = page.locator('#pk-l .pkr b');
+  const row = (n: string) => page.locator(`#pk-l button[data-a="pksel"][data-n="${n}"]`);
+  const foot = page.locator('#pk-f');
+
+  await page.locator('button[data-a="pick"][data-t="Free"]').click();
+  await expect(page.locator('.ed-h b')).toHaveText('Séance libre');
+  await expect(page.locator('#exs .empty')).toHaveText('Pas encore d’exercice. Ajoutes-en un ci-dessous.');
+  await page.locator('button[data-a="pkopen"]').click();
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('h2')).toHaveText('Ajouter des exercices');
+  await expect(page.locator('#pk-g .chip')).toHaveText(['Récents', 'Gym A', 'Gym B', 'Cal push', 'Autres', 'Tous']);
+  await expect(page.locator('#pk-g .chip.on')).toHaveText('Récents');
+  await expect(rows.first()).toHaveText('Wall handstand hold');
+  await expect(foot).toHaveText('Touche les exercices pour les choisir, plusieurs à la fois si tu veux.');
+
+  // A template's names, with the last time or the template's target.
+  await page.locator('#pk-g button[data-v="t:Gym B"]').click();
+  await expect(rows).toHaveText(['Back squat', 'Leg curl', "Farmer's carry"]);
+  await expect(row('Back squat').locator('small')).toHaveText('3 × 6 · Gym B');
+  await expect(row('Leg curl').locator('small')).toContainText('9 déc.');
+  await row('Back squat').click();
+  await expect(row('Back squat')).toHaveAttribute('aria-pressed', 'true');
+  await expect(foot.locator('.pk-s')).toHaveText('Back squat');
+  await expect(foot.locator('button')).toHaveText('Ajouter 1 exercice');
+
+  // The search: case and accents aside, the groups hidden; a second tap unpicks.
+  await page.locator('#pk-q').fill('DIP');
+  await expect(page.locator('#pk-g')).toBeHidden();
+  await expect(rows).toHaveText(['Dip', 'Dips', 'Dips lestés']);
+  await expect(page.locator('#pk-l [data-a="pknew"]')).toHaveCount(0);
+  await row('Dip').click();
+  await expect(foot.locator('button')).toHaveText('Ajouter 2 exercices');
+  await row('Dip').click();
+  await expect(foot.locator('button')).toHaveText('Ajouter 1 exercice');
+
+  // A name that matches nothing becomes a new exercise.
+  await page.locator('#pk-q').fill('pompes   diamant');
+  await expect(page.locator('#pk-l .empty')).toHaveText('Aucun exercice trouvé.');
+  await expect(page.locator('#pk-l [data-a="pknew"] b')).toHaveText('+ Créer « Pompes diamant »');
+  await page.locator('#pk-l [data-a="pknew"]').click();
+  await expect(page.locator('#pk-q')).toHaveValue('');
+  await expect(page.locator('#pk-g')).toBeVisible();
+
+  // Enter picks the only result.
+  await page.locator('#pk-q').fill('face');
+  await page.locator('#pk-q').press('Enter');
+  await expect(page.locator('#pk-q')).toHaveValue('');
+  await expect(foot.locator('.pk-s')).toHaveText('Back squat, Pompes diamant, Face pull');
+
+  // The × empties the search.
+  await page.locator('#pk-q').fill('row');
+  await page.locator('#pk-x').click();
+  await expect(page.locator('#pk-q')).toHaveValue('');
+  await expect(page.locator('#pk-x')).toBeHidden();
+
+  // Added in the order picked, with the template's target and rest for Back squat.
+  await foot.locator('button[data-a="pkadd"]').click();
+  await expect(page.locator('#sheet')).toBeHidden();
+  await expect(page.locator('#exs .ex h3')).toHaveText(['Back squat', 'Pompes diamant', 'Face pull']);
+  await expect(page.locator('#ex0 .ex-h small').first()).toHaveText('3 × 6 · repos 2–3\'');
+  await expect(page.locator('#setc')).toHaveText('0 série faite sur 8');
+
+  // Opens on the group shown last; names in the workout say so. Back and Retour close it.
+  await page.locator('button[data-a="pkopen"]').click();
+  await expect(page.locator('#pk-g .chip.on')).toHaveText('Gym B');
+  await expect(row('Back squat').locator('small')).toHaveText('Déjà dans la séance · 3 × 6 · Gym B');
+  await expect(row('Back squat')).toHaveAttribute('aria-pressed', 'false');
+  await back();
+  await expect(page.locator('#sheet')).toBeHidden();
+  await expect(page.locator('.ed-h b')).toHaveText('Séance libre');
+  await page.locator('button[data-a="pkopen"]').click();
+  await page.locator('#sheet-b button[data-a="pkclose"]').click();
+  await expect(page.locator('#sheet')).toBeHidden();
+  await expect(page.locator('#exs .ex')).toHaveCount(3);
+  await back();
+  await expect(page.locator('.resume b')).toHaveText('Séance libre en cours');
+});
+
 test('Import from Garmin brings the run in, then Add effort rates it', async ({ page }) => {
   const { gh, consoleLines } = await setup(page, { connect: true, importer: true });
   const path = importedPath(TODAY);

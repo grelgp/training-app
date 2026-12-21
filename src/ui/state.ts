@@ -6,6 +6,18 @@ import type { Store } from '../data/store';
 import type { SyncEngine } from '../data/sync';
 
 export type MainView = 'today' | 'log' | 'stats' | 'set';
+
+/** The exercise picker, while it is open. */
+export interface Pick {
+  /** What is typed in the search. */
+  q: string;
+  /** The group shown when the search is empty. */
+  grp: string;
+  /** Names picked, in the order tapped. */
+  sel: string[];
+  /** New names created in the picker. */
+  made: string[];
+}
 export type View = MainView | 'edit' | 'run';
 
 export const st = {
@@ -18,6 +30,7 @@ export const st = {
   hasCoach: false,
   draft: null as Draft | null,
   qd: null as QuickDraft | null,
+  pk: null as Pick | null,
   pending: null as (() => void) | null,
   logLimit: 60,
   updateReady: false,

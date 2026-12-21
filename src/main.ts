@@ -9,7 +9,7 @@ import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/latin-700.css';
 import './styles.css';
 import { registerSW } from 'virtual:pwa-register';
-import { EMPTY_COACH, normalizeCoach, planFor, tplEx } from './core/coach';
+import { EMPTY_COACH, normalizeCoach, planFor } from './core/coach';
 import { today } from './core/dates';
 import {
   addSet,
@@ -29,6 +29,7 @@ import {
 import type { Draft, GymDraft, QuickDraft, RunDraft } from './core/draft';
 import { lab, mmss, title } from './core/format';
 import { lang, pl, setLang, tr } from './core/i18n';
+import { allNames, findDef, newName, pickGroups, sameName, searchNames } from './core/picker';
 import { exportText } from './core/progress';
 import { parseLink, pickTheme } from './core/theme';
 import type { Link } from './core/theme';
@@ -72,6 +73,10 @@ import {
   holdHtml,
   importInner,
   paceHtml,
+  pickChips,
+  pickFoot,
+  pickList,
+  pickerHtml,
   pillLabel,
   quickHtml,
   restLine,
@@ -538,10 +543,13 @@ function hideToast(): void {
   toastFn = null;
 }
 
-function openSheet(h: string): void {
+/** `cls` styles the sheet's body: 'pk' makes it the full-screen exercise picker. */
+function openSheet(h: string, cls = ''): void {
   // A toast about the last action would cover the sheet's buttons.
   hideToast();
-  ($('#sheet-b') as HTMLElement).innerHTML = h;
+  const b = $('#sheet-b') as HTMLElement;
+  b.className = 'sh-b' + (cls ? ' ' + cls : '');
+  b.innerHTML = h;
   const sh = $('#sheet') as HTMLElement;
   if (sh.hidden) {
     sh.hidden = false;
@@ -551,8 +559,11 @@ function openSheet(h: string): void {
 
 function closeSheetUI(): void {
   ($('#sheet') as HTMLElement).hidden = true;
-  ($('#sheet-b') as HTMLElement).innerHTML = '';
+  const b = $('#sheet-b') as HTMLElement;
+  b.className = 'sh-b';
+  b.innerHTML = '';
   st.qd = null;
+  st.pk = null;
   st.pending = null;
 }
 
@@ -629,21 +640,83 @@ function quick(kind: 'box' | 'oth', s?: Session): void {
   openSheet(quickHtml(st.qd));
 }
 
-function addEx(): void {
-  const d = gymDraft(),
-    inp = $<HTMLInputElement>('#nx'),
-    name = inp ? inp.value.trim() : '';
+// The exercise picker (views.ts): opened from the workout screen, it adds the names picked.
+
+/** The group last shown, shown again the next time the picker opens. */
+let pickGrp = '';
+
+function openPicker(): void {
+  const d = gymDraft();
   if (!d) return;
-  if (!name) {
-    inp?.focus();
-    return;
+  const groups = pickGroups(st.coach, st.S),
+    grp = groups.some((g) => g.id === pickGrp) ? pickGrp : (groups[0]?.id ?? 'all');
+  st.pk = { q: '', grp, sel: [], made: [] };
+  openSheet(pickerHtml(st.pk, d), 'pk');
+}
+
+/** After the search or the group changed: the chips, the clear button and the list. */
+function paintPick(top = false): void {
+  const p = st.pk,
+    d = gymDraft();
+  if (!p || !d) return;
+  const searching = !!p.q.trim(),
+    g = $('#pk-g'),
+    x = $('#pk-x'),
+    l = $('#pk-l');
+  if (g) {
+    g.hidden = searching;
+    if (!searching) g.innerHTML = pickChips(p);
   }
-  const def = tplEx(st.coach, d.tpl).find((x) => x[0] === name) ?? null;
-  d.ex.push(mkEx(ctx(), name, def, d.tpl));
+  if (x) x.hidden = !p.q;
+  if (l) {
+    l.innerHTML = pickList(p, d);
+    if (top) l.scrollTop = 0;
+  }
+  paintPickFoot();
+}
+
+function paintPickFoot(): void {
+  const f = $('#pk-f');
+  if (f && st.pk) f.innerHTML = pickFoot(st.pk);
+}
+
+/** Pick a name (a new one joins the list), and empty the search. */
+function pickName(name: string): void {
+  const p = st.pk;
+  if (!p) return;
+  if (!allNames(st.coach, st.S, p.made).includes(name)) p.made.push(name);
+  if (!p.sel.includes(name)) p.sel.push(name);
+  p.q = '';
+  const q = $<HTMLInputElement>('#pk-q');
+  if (q) q.value = '';
+  paintPick(true);
+}
+
+/**
+ * Enter in the search: the name it spells, or its only result, or a new exercise when nothing
+ * matches. With several results it only closes the keyboard, so the list shows.
+ */
+function pickEnter(inp: HTMLInputElement): void {
+  const p = st.pk;
+  if (!p) return;
+  const all = allNames(st.coach, st.S, p.made),
+    hits = searchNames(all, p.q),
+    n = newName(p.q),
+    name = sameName(all, p.q) ?? (hits.length === 1 ? hits[0] : !hits.length && n ? n : undefined);
+  if (name) pickName(name);
+  inp.blur();
+}
+
+function addPicked(): void {
+  const d = gymDraft(),
+    p = st.pk;
+  if (!d || !p || !p.sel.length) return;
+  const first = d.ex.length;
+  for (const name of p.sel) d.ex.push(mkEx(ctx(), name, findDef(st.coach, name, d.tpl)?.def ?? null, d.tpl));
   keepDraft();
+  closeSheet();
   paintExs();
-  if (inp) inp.value = '';
-  $('#ex' + (d.ex.length - 1))?.scrollIntoView({ block: 'center' });
+  $('#ex' + first)?.scrollIntoView({ block: 'center' });
 }
 
 function finishSheet(): void {
@@ -1033,8 +1106,46 @@ document.addEventListener('click', (e) => {
       });
       break;
     }
-    case 'addex':
-      addEx();
+    case 'pkopen':
+      openPicker();
+      break;
+    case 'pkclose':
+      closeSheet();
+      break;
+    case 'pkgrp':
+      if (st.pk) {
+        st.pk.grp = pickGrp = v;
+        paintPick(true);
+      }
+      break;
+    case 'pksel': {
+      const p = st.pk,
+        n = b.dataset.n ?? '';
+      if (!p || !n) break;
+      const k = p.sel.indexOf(n);
+      if (k >= 0) p.sel.splice(k, 1);
+      else p.sel.push(n);
+      b.classList.toggle('on', k < 0);
+      b.setAttribute('aria-pressed', String(k < 0));
+      paintPickFoot();
+      break;
+    }
+    case 'pknew':
+      if (st.pk) pickName(sameName(allNames(st.coach, st.S, st.pk.made), st.pk.q) ?? newName(st.pk.q));
+      break;
+    case 'pkclr':
+      if (st.pk) {
+        st.pk.q = '';
+        const q = $<HTMLInputElement>('#pk-q');
+        if (q) {
+          q.value = '';
+          q.focus();
+        }
+        paintPick(true);
+      }
+      break;
+    case 'pkadd':
+      addPicked();
       break;
     case 'finish':
       finishSheet();
@@ -1184,6 +1295,13 @@ const isOf = <T extends string>(list: readonly T[], x: string | undefined): x is
 document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement,
     ds = t.dataset;
+  if (t.id === 'pk-q') {
+    if (st.pk) {
+      st.pk.q = t.value;
+      paintPick(true);
+    }
+    return;
+  }
   if (ds.q !== undefined) {
     const q: QuickDraft | null = st.qd;
     if (q && isOf(QUICK_FIELDS, ds.q)) q[ds.q] = t.value;
@@ -1235,9 +1353,9 @@ document.addEventListener('keydown', (e) => {
   } else if (ds.f === 'v') {
     e.preventDefault();
     t.blur();
-  } else if (t.id === 'nx') {
+  } else if (t.id === 'pk-q') {
     e.preventDefault();
-    addEx();
+    pickEnter(t as HTMLInputElement);
   } else if (t.id === 's-owner') {
     e.preventDefault();
     $('#s-repo')?.focus();

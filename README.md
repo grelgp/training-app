@@ -122,10 +122,26 @@ The rest sets the rest timer, so start it with a time: `2'`, `90"`, `1'30"`, `1:
 no timer. Put `/side` (or `/côté`) in the target of a timed exercise held on each side (`30/side`, `30/côté`), and
 `max` in the target of a hold to the limit.
 
+## Add exercises during a workout
+
+**+ Add an exercise** (Ajouter un exercice), under the exercises, opens the exercise picker:
+
+- **Groups**: Recent (the latest exercises logged), each template in `coach.json`, Others
+  (exercises in no template: past sessions and a few suggestions) and All (A to Z). It opens on
+  the group shown last. Each row says when the exercise was last done and how, or its target in
+  a template, and "In this workout" when it is there already.
+- **Search**: any part of the name; case, accents and hyphens don't matter (`dev cou` finds
+  Développé couché, `pullup` finds Pull-up). Enter picks the name typed or the only result.
+- **A new exercise**: a name that matches nothing offers **+ Create “…”**. Its unit (reps, sec
+  or m) is guessed from the name and can be changed on the workout screen.
+- Tap several, then **Add N exercises**: they join the workout in the order tapped. An exercise
+  from a template brings its sets, target, rest and unit, even into another workout (Free
+  included). Back closes the picker without adding anything.
+
 ## Timers
 
 - **Rest.** Ticking a set starts a countdown above the Finish bar, from the exercise's rest
-  (90 s for an exercise without one, such as one added during the workout). −15 and +15 change
+  (90 s for an exercise without one, such as a new one added during the workout). −15 and +15 change
   it, and the new length is kept for the next sets of that exercise; Skip ends it. The last
   three seconds beep, the end beeps and vibrates, then the panel counts the time over until you
   tap OK or tick the next set, and goes away by itself after five minutes. Unticking the set
