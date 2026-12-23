@@ -3,15 +3,15 @@
 
 import { cNext, pkind, planFor, profileText } from '../core/coach';
 import { addDays, fmtD, monday, today } from '../core/dates';
-import { counts, paceInfo } from '../core/draft';
+import { blockOf, blocks, counts, isSuperset, paceInfo, roundDone, roundOf, rounds } from '../core/draft';
 import type { DEx, GymDraft, QuickDraft, RunDraft } from '../core/draft';
-import { bw, fmtMin, fmtSet, kindName, lab, mmss, restTxt, runLabel, runName, setsLine, summary, title, unitName } from '../core/format';
+import { bw, fmtMin, fmtSet, kindName, lab, mmss, ratingLine, restTxt, runLabel, runName, setsLine, summary, title, unitName } from '../core/format';
 import { LANGS, LANG_NAMES, dec, lang, locale, pl, tr } from '../core/i18n';
 import { allNames, findDef, lastDone, newName, pickGroups, sameName, searchNames } from '../core/picker';
 import type { PickGroup } from '../core/picker';
 import { goalRows, liftRows, weekHistory } from '../core/progress';
 import type { Link } from '../core/theme';
-import { READY_CHOICES } from '../core/timer';
+import { DEFAULT_REST, READY_CHOICES, parseRest, restOwner } from '../core/timer';
 import type { Hold } from '../core/timer';
 import { TARGET_KINDS } from '../core/types';
 import type { Kind, PlanItem, Session } from '../core/types';
@@ -436,7 +436,9 @@ export function timersCard(): string {
 
 export function exsHtml(d: GymDraft): string {
   return (
-    d.ex.map((e, i) => `<section class="card ex" id="ex${i}">${vEx(d, e, i)}</section>`).join('') ||
+    blocks(d)
+      .map((b) => `<section class="card ex${b.length > 1 ? ' ss' : ''}" id="ex${b[0]}">${vBlock(d, b)}</section>`)
+      .join('') ||
     `<p class="empty">${tr('No exercises yet. Add one below.', 'Pas encore d’exercice. Ajoutes-en un ci-dessous.')}</p>`
   );
 }
@@ -517,30 +519,110 @@ const back = (): string => `<button class="back" data-a="leave">‹ ${tr('Back',
 /** The label of the rest panel's last button: Skip while the rest runs, OK once it is over. */
 export const skipLabel = (over: boolean): string => (over ? 'OK' : tr('Skip', 'Passer'));
 
-export function vEx(d: GymDraft, e: DEx, i: number): string {
-  const cal = d.kind === 'cal',
-    u = e.unit || 'reps',
-    // Timed sets get a hold timer, except when editing a saved session.
-    tm = u === 'sec' && !d.editing,
-    un = unitName(u),
+/** The name, target, last time and Claude's note, with × to remove it. `tag` is its letter in a superset. */
+function exHead(e: DEx, i: number, info: string, tag = ''): string {
+  return `<div class="ex-h"><div><h3>${tag ? `<span class="ltr">${tag}</span> ` : ''}${esc(e.name)}</h3>${info ? `<small>${esc(info)}</small>` : ''}${e.last ? `<small>${tr('Last', 'Dernière fois')} ${esc(e.last)}</small>` : ''}${e.tip ? `<small class="tip">${esc(e.tip)}</small>` : ''}</div><button class="x" data-a="rmex" data-i="${i}" aria-label="${tr('Remove', 'Retirer')} ${esc(e.name)}">×</button></div>`;
+}
+
+/** Timed sets get a hold timer, except when editing a saved session. */
+const hasHold = (d: GymDraft, e: DEx): boolean => e.unit === 'sec' && !d.editing;
+
+/**
+ * The weight and count fields of set j, and its ▶ (or the gap it leaves) when `tm`. `what` names
+ * the set for screen readers.
+ */
+function setFields(d: GymDraft, e: DEx, i: number, j: number, tm: boolean, what: string): string {
+  const s = e.sets[j];
+  if (!s) return '';
+  const un = unitName(e.unit),
+    f = (k: 'kg' | 'v', value: string, hint: string, mode: string, key: string, name: string): string =>
+      `<input id="${k}-${i}-${j}" data-f="${k}" data-i="${i}" data-j="${j}" inputmode="${mode}" enterkeyhint="${key}" autocomplete="off" value="${esc(value)}" placeholder="${esc(hint)}" aria-label="${esc(what)} ${name}">`;
+  return (
+    f('kg', s.kg, s.hk !== '' ? s.hk : d.kind === 'cal' ? bw() : 'kg', 'decimal', 'next', tr('weight', 'poids')) +
+    f('v', s.v, s.hv !== '' ? s.hv : un, 'numeric', 'done', un) +
+    (!tm
+      ? ''
+      : s.done || !hasHold(d, e)
+        ? '<span></span>'
+        : `<button class="tk" data-a="hold" data-i="${i}" data-j="${j}" aria-label="${tr('Time:', 'Chronométrer :')} ${esc(what)}">&#9654;&#65038;</button>`)
+  );
+}
+
+const kgHead = (d: GymDraft): string => (d.kind === 'cal' ? '+kg' : 'kg');
+const allBtn = (i: number): string => `<span class="sp"></span><button class="sm strong" data-a="all" data-i="${i}">✓ ${tr('All', 'Tout')}</button>`;
+
+/** The rest after an exercise, or after a superset's round, as shown: the length set with − and +, or the template's. */
+function restInfo(e: DEx): string {
+  if (e.restSec) return tr('rest ', 'repos ') + mmss(e.restSec);
+  return isSuperset(e.rest) && !parseRest(e.rest) ? tr('rest ', 'repos ') + mmss(DEFAULT_REST) : e.rest ? restTxt(e.rest) : '';
+}
+
+/** One block of the workout: an exercise, or a superset. */
+export function vBlock(d: GymDraft, b: number[]): string {
+  return b.length > 1 ? vSuper(d, b) : vEx(d, d.ex[b[0] as number] as DEx, b[0] as number);
+}
+
+function vEx(d: GymDraft, e: DEx, i: number): string {
+  const tm = hasHold(d, e),
+    un = unitName(e.unit),
     set = tr('Set', 'Série'),
-    info = [e.target, e.restSec ? tr('rest ', 'repos ') + mmss(e.restSec) : e.rest ? restTxt(e.rest) : ''].filter(Boolean).join(' · ');
-  return `<div class="ex-h"><div><h3>${esc(e.name)}</h3>${info ? `<small>${esc(info)}</small>` : ''}${e.last ? `<small>${tr('Last', 'Dernière fois')} ${esc(e.last)}</small>` : ''}${e.tip ? `<small class="tip">${esc(e.tip)}</small>` : ''}</div><button class="x" data-a="rmex" data-i="${i}" aria-label="${tr('Remove', 'Retirer')} ${esc(e.name)}">×</button></div>
-<div class="sh${tm ? ' tm' : ''}"><span>${set}</span><span>${cal ? '+kg' : 'kg'}</span><button data-a="unit" data-i="${i}" aria-label="${tr('Change unit, now', 'Changer d’unité, actuellement')} ${un}">${un} ▾</button>${tm ? '<span></span>' : ''}<span></span></div>
+    // The first exercise of a superset split during the workout can put it back together.
+    split = e.apart && blockOf(d, i, true)[0] === i && blockOf(d, i, true).length > 1;
+  return `${split ? `<div class="ss-h"><b>${tr('Superset, split', 'Superset séparé')}</b><button class="sm" data-a="ssjoin" data-i="${i}">${tr('Put back', 'Regrouper')}</button></div>` : ''}${exHead(e, i, [e.target, restInfo(e)].filter(Boolean).join(' · '))}
+<div class="sh${tm ? ' tm' : ''}"><span>${set}</span><span>${kgHead(d)}</span><button data-a="unit" data-i="${i}" aria-label="${tr('Change unit, now', 'Changer d’unité, actuellement')} ${un}">${un} ▾</button>${tm ? '<span></span>' : ''}<span></span></div>
 ${e.sets
   .map(
     (s, j) =>
-      `<div class="set${s.done ? ' done' : ''}${tm ? ' tm' : ''}"><span class="n">${j + 1}</span><input id="kg-${i}-${j}" data-f="kg" data-i="${i}" data-j="${j}" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${esc(s.kg)}" placeholder="${esc(s.hk !== '' ? s.hk : cal ? bw() : 'kg')}" aria-label="${set} ${j + 1} ${tr('weight', 'poids')}"><input id="v-${i}-${j}" data-f="v" data-i="${i}" data-j="${j}" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="${esc(s.v)}" placeholder="${esc(s.hv !== '' ? s.hv : un)}" aria-label="${set} ${j + 1} ${un}">${
-        tm
-          ? s.done
-            ? '<span></span>'
-            : `<button class="tk" data-a="hold" data-i="${i}" data-j="${j}" aria-label="${tr('Time set', 'Chronométrer la série')} ${j + 1}">&#9654;&#65038;</button>`
-          : ''
-      }<button class="tk" data-a="tick" data-i="${i}" data-j="${j}" aria-pressed="${s.done}" aria-label="${set} ${j + 1} ${tr('done', 'faite')}">✓</button></div>`,
+      `<div class="set${s.done ? ' done' : ''}${tm ? ' tm' : ''}"><span class="n">${j + 1}</span>${setFields(d, e, i, j, tm, set + ' ' + (j + 1))}<button class="tk" data-a="tick" data-i="${i}" data-j="${j}" aria-pressed="${s.done}" aria-label="${set} ${j + 1} ${tr('done', 'faite')}">✓</button></div>`,
   )
   .join('')}
-<div class="ex-f"><button class="sm" data-a="addset" data-i="${i}">+ ${set}</button><button class="sm" data-a="subset" data-i="${i}">− ${set}</button><span class="sp"></span>${u === 'sec' ? '' : `<button class="sm" data-a="bump" data-i="${i}">+${dec(2.5)} kg</button>`}<button class="sm strong" data-a="all" data-i="${i}">✓ ${tr('All', 'Tout')}</button></div>`;
+<div class="ex-f"><button class="sm" data-a="addset" data-i="${i}">+ ${set}</button><button class="sm" data-a="subset" data-i="${i}">− ${set}</button>${allBtn(i)}</div>
+${rateRow(e, i)}`;
 }
+
+/** A superset: its exercises (A, B…), then rounds with one set of each, one ✓ for the round and one rest. */
+function vSuper(d: GymDraft, b: number[]): string {
+  const i = b[0] as number,
+    exs = b.map((k) => d.ex[k] as DEx),
+    tm = exs.some((e) => hasHold(d, e)),
+    round = tr('Round', 'Tour'),
+    tag = (k: number): string => String.fromCharCode(65 + b.indexOf(k)),
+    units = [...new Set(exs.map((e) => unitName(e.unit)))].join(' / ');
+  let rows = '';
+  for (let j = 0; j < rounds(d, b); j++) {
+    const done = roundDone(d, i, j);
+    rows += `<div class="rnd${done ? ' done' : ''}"><span class="n">${j + 1}</span><div class="rs">${roundOf(d, i, j)
+      .map((k) => {
+        const e = d.ex[k] as DEx;
+        return `<div class="set${e.sets[j]?.done ? ' done' : ''}${tm ? ' tm' : ''}"><span class="ltr">${tag(k)}</span>${setFields(d, e, k, j, tm, `${e.name}, ${round.toLowerCase()} ${j + 1},`)}</div>`;
+      })
+      .join('')}</div><button class="tk" data-a="round" data-i="${i}" data-j="${j}" aria-pressed="${done}" aria-label="${round} ${j + 1} ${tr('done', 'fait')}">✓</button></div>`;
+  }
+  return `<div class="ss-h"><div><b>Superset</b><small>${esc([tr('back to back', 'enchaînés'), restInfo(restOwner(d, b))].filter(Boolean).join(', '))}</small></div><button class="sm" data-a="sssplit" data-i="${i}">${tr('Split', 'Séparer')}</button></div>
+${b.map((k) => exHead(d.ex[k] as DEx, k, (d.ex[k] as DEx).target, tag(k))).join('')}
+<div class="rnd rnd-h"><span>${round}</span><div class="set${tm ? ' tm' : ''}"><span></span><span>${kgHead(d)}</span><span>${units}</span>${tm ? '<span></span>' : ''}</div><span></span></div>
+${rows}
+<div class="ex-f"><button class="sm" data-a="addset" data-i="${i}">+ ${round}</button><button class="sm" data-a="subset" data-i="${i}">− ${round}</button>${allBtn(i)}</div>
+${b.map((k) => rateRow(d.ex[k] as DEx, k, tag(k))).join('')}`;
+}
+
+/** Efforts offered per exercise: finer than the session's, since one exercise is easier to judge. */
+export const EX_RPE = [5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+
+/** An exercise's optional effort and note: a line that opens the choices, and shows them once closed. */
+function rateRow(e: DEx, i: number, tag = ''): string {
+  const t = ratingLine(e),
+    // Every set is done and nothing noted yet: the moment to do it.
+    ask = !t && e.sets.every((s) => s.done);
+  return `<div class="rate"><button class="rate-b${t ? ' has' : ask ? ' ask' : ''}" data-a="rate" data-i="${i}" aria-expanded="${!!e.rate}"${tag ? ` aria-label="${esc(e.name)} : ${esc(t || rateName())}"` : ''}>${tag ? `<span class="ltr">${tag}</span>` : ''}<span class="t">${esc(!e.rate && t ? t.charAt(0).toUpperCase() + t.slice(1) : rateName())}</span><i aria-hidden="true">${e.rate ? '−' : '+'}</i></button>${
+    e.rate
+      ? `<div class="chips r5">${EX_RPE.map((n) => `<button class="chip${e.rpe === n ? ' on' : ''}" data-a="xrpe" data-i="${i}" data-v="${n}" aria-pressed="${e.rpe === n}" aria-label="Effort ${dec(n)}">${dec(n)}</button>`).join('')}</div>
+<label>Note<textarea id="xn-${i}" data-xn="${i}" rows="2" placeholder="${tr('How it felt, any pain, machine setting…', 'Ressenti, douleur, réglage de la machine…')}">${esc(e.notes ?? '')}</textarea></label>`
+      : ''
+  }</div>`;
+}
+
+const rateName = (): string => tr('Effort and note', 'Effort et note');
 
 /** The hold timer: main.ts fills in the phase, the digits and the bar as it runs. */
 export function holdHtml(h: Hold, e: DEx): string {

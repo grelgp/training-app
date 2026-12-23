@@ -102,6 +102,32 @@ td.hit{color:var(--accent);font-weight:700}
 .ex-f .sp{flex:1}
 .sm{min-height:44px;min-width:44px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:0 12px;font-weight:600}
 .sm.strong{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* Supersets: rounds with one line per exercise (A, B…) and one tall ✓ for the round. */
+.ss-h{display:flex;align-items:center;gap:8px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.ss-h>:first-child{flex:1}
+.ss-h b{font:700 22px/1.1 var(--fc)}
+.ss-h small{display:block}
+.ss .ex-h+.ex-h{margin-top:14px}
+.ltr{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:6px;background:var(--soft);font:600 16px/1 var(--fc);text-align:center}
+.rnd{display:grid;grid-template-columns:20px minmax(0,1fr) 52px;gap:8px;margin-bottom:14px}
+.rnd>.n{align-self:center;font:600 20px var(--fc);color:var(--mute);text-align:center}
+.rs{display:grid;gap:8px}
+.rnd .set{grid-template-columns:22px minmax(0,1fr) minmax(0,1fr);margin:0}
+.rnd .set.tm{grid-template-columns:22px minmax(0,1fr) minmax(0,1fr) 48px}
+.rnd>.tk{height:auto}
+.rnd-h{font-size:13px;color:var(--mute);margin:14px 0 6px;text-align:center}
+.rnd-h>:first-child{white-space:nowrap}
+/* An exercise's own effort and note, closed to one line. */
+.rate{margin:12px -14px -14px;padding:0 14px;border-top:1px solid var(--line)}
+.rate:has(.chips){padding-bottom:14px}
+.rate+.rate{margin-top:14px}
+.rate-b{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:0;border:0;background:none;color:var(--mute);font-size:15px;font-weight:600;text-align:left}
+.rate-b .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rate-b i{flex:none;width:22px;font:500 22px/1 var(--f);text-align:center}
+.rate-b.has{color:var(--ink)}
+.rate-b.ask{color:var(--accent)}
+.chips.r5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.r5 .chip{padding:0}
 .addb{display:block;width:100%;min-height:56px;margin:12px 0 0;border:1.5px dashed var(--accent);border-radius:14px;background:none;color:var(--accent);font-weight:700;font-size:17px}
 .ed-b{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--panel);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px))}
 .ed-b .wrap{display:flex;align-items:center;gap:12px}

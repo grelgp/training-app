@@ -12,18 +12,21 @@ import { registerSW } from 'virtual:pwa-register';
 import { EMPTY_COACH, normalizeCoach, planFor } from './core/coach';
 import { today } from './core/dates';
 import {
-  addSet,
+  addRound,
+  blockOf,
   build,
   buildRun,
-  bump,
   counts,
   cycleUnit,
   draftFrom,
   mkEx,
-  removeSet,
+  removeRound,
+  roundDone,
   runMinDefault,
   setRunType,
+  splitBlock,
   tick,
+  tickRound,
   typeValue,
 } from './core/draft';
 import type { Draft, GymDraft, QuickDraft, RunDraft } from './core/draft';
@@ -48,6 +51,7 @@ import {
   restAt,
   restCues,
   restIndex,
+  restName,
   skipReady,
   startRest,
   untickRest,
@@ -85,8 +89,8 @@ import {
   startNow,
   syncCard,
   timersCard,
+  vBlock,
   vEdit,
-  vEx,
   vLog,
   vRun,
   vSettings,
@@ -284,11 +288,14 @@ function paintStatus(): void {
   });
 }
 
+/** The card of exercise i, or of the superset it is in. */
 function paintEx(i: number): void {
-  const d = gymDraft(),
-    e = d?.ex[i],
-    el = $('#ex' + i);
-  if (d && e && el) el.innerHTML = vEx(d, e, i);
+  const d = gymDraft();
+  if (d?.ex[i]) {
+    const b = blockOf(d, i),
+      el = $('#ex' + b[0]);
+    if (el) el.innerHTML = vBlock(d, b);
+  }
   paintCount();
 }
 
@@ -340,16 +347,17 @@ function paintRest(now: number = Date.now()): void {
     el = $('#rest'),
     line = $('#rrest');
   document.body.classList.toggle('resting', !!r);
+  const name = d && r ? restName(d, r) : '';
   const time = v ? (v.over ? '+' + mmss(Math.floor(-v.left)) : mmss(Math.ceil(v.left))) : '';
   if (line) {
     line.hidden = !r;
-    setText(line, r && v ? restLine(r.name, time, v.over) : '');
+    setText(line, r && v ? restLine(name, time, v.over) : '');
   }
   if (!el) return;
   el.hidden = !r;
   if (!r || !v) return;
   el.classList.toggle('over', v.over);
-  setText(el.querySelector('small'), restLine(r.name, '', v.over));
+  setText(el.querySelector('small'), restLine(name, '', v.over));
   setText(el.querySelector('b'), time);
   el.querySelectorAll<HTMLElement>('[data-a="radj"]').forEach((b) => (b.hidden = v.over));
   setText(el.querySelector('[data-a="rskip"]'), skipLabel(v.over));
@@ -436,7 +444,7 @@ function syncTicker(): void {
   keepAwake(!!hold || (!!r && Date.now() < r.end));
 }
 
-/** After a set is ticked: start its rest, or clear the last one when rest timers are off. */
+/** After a set or a superset's round is ticked: start its rest, or clear the last one when rest timers are off. */
 function restAfter(d: GymDraft, i: number, j: number): void {
   const p = prefs();
   if (!p.rest) d.rest = null;
@@ -932,6 +940,15 @@ function chooseLang(l: string): void {
 
 // Events
 
+/** An effort was tapped: only its chip stays on. Not a redraw, so a note being typed stays put. */
+function paintChips(b: HTMLElement, rpe: number | null): void {
+  b.parentElement?.querySelectorAll<HTMLElement>('.chip').forEach((c) => {
+    const on = Number(c.dataset.v) === rpe;
+    c.classList.toggle('on', on);
+    c.setAttribute('aria-pressed', String(on));
+  });
+}
+
 document.addEventListener('click', (e) => {
   const tgt = e.target as HTMLElement;
   if (tgt.id === 'sheet') {
@@ -1017,6 +1034,44 @@ document.addEventListener('click', (e) => {
       syncTicker();
       break;
     }
+    case 'round': {
+      if (!g || !ex) break;
+      const miss = tickRound(g, i, j);
+      if (miss < 0) {
+        if (roundDone(g, i, j)) restAfter(g, i, j);
+        else untickRest(g, i, j);
+      }
+      paintEx(i);
+      if (miss >= 0) $('#v-' + miss + '-' + j)?.focus();
+      keepDraft();
+      paintRest();
+      syncTicker();
+      break;
+    }
+    case 'sssplit':
+    case 'ssjoin':
+      if (g && ex) {
+        splitBlock(g, i, a === 'sssplit');
+        paintExs();
+        paintRest();
+        keepDraft();
+      }
+      break;
+    case 'rate':
+      if (ex) {
+        ex.rate = !ex.rate;
+        paintEx(i);
+        keepDraft();
+      }
+      break;
+    case 'xrpe':
+      if (ex) {
+        const n = Number(v);
+        ex.rpe = ex.rpe === n ? null : n;
+        paintChips(b, ex.rpe);
+        keepDraft();
+      }
+      break;
     case 'hold':
       openHold(i, j);
       break;
@@ -1055,31 +1110,25 @@ document.addEventListener('click', (e) => {
     }
     case 'all': {
       if (!g || !ex) break;
-      let miss = -1;
-      ex.sets.forEach((_s, k) => {
-        if (!tick(g, i, k, true) && miss < 0) miss = k;
-      });
+      let miss = '';
+      for (const x of blockOf(g, i))
+        g.ex[x]?.sets.forEach((_s, k) => {
+          if (!tick(g, x, k, true) && !miss) miss = '#v-' + x + '-' + k;
+        });
       paintEx(i);
       keepDraft();
-      if (miss >= 0) $('#v-' + i + '-' + miss)?.focus();
+      if (miss) $(miss)?.focus();
       break;
     }
     case 'addset':
-      if (ex) {
-        addSet(ex);
+      if (g && ex) {
+        addRound(g, i);
         paintEx(i);
         keepDraft();
       }
       break;
     case 'subset':
-      if (ex && removeSet(ex)) {
-        paintEx(i);
-        keepDraft();
-      }
-      break;
-    case 'bump':
-      if (ex) {
-        bump(ex);
+      if (g && ex && removeRound(g, i)) {
         paintEx(i);
         keepDraft();
       }
@@ -1161,7 +1210,7 @@ document.addEventListener('click', (e) => {
       if (!d) break;
       const n = Number(v);
       d.rpe = d.rpe === n ? null : n;
-      b.parentElement?.querySelectorAll<HTMLElement>('.chip').forEach((c) => c.classList.toggle('on', Number(c.dataset.v) === d.rpe));
+      paintChips(b, d.rpe);
       keepDraft();
       break;
     }
@@ -1317,6 +1366,14 @@ document.addEventListener('input', (e) => {
       if (el) el.placeholder = t.value;
     }
     keepDraft();
+    return;
+  }
+  if (ds.xn !== undefined) {
+    const ex = gymDraft()?.ex[Number(ds.xn)];
+    if (ex) {
+      ex.notes = t.value;
+      keepDraft();
+    }
     return;
   }
   if (isOf(DRAFT_FIELDS, ds.d)) {

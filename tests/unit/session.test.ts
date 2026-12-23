@@ -53,6 +53,15 @@ describe('session serialization', () => {
     );
   });
 
+  it('writes and reads an exercise\'s own effort and note after its sets', () => {
+    const line = '    { "name": "Leg raise", "unit": "reps", "sets": [{ "reps": 10 }], "rpe": 8.5, "notes": "Swinging \\"a bit\\"" }';
+    const text = `{\n  "v": 1,\n  "id": "sabc",\n  "kind": "gym",\n  "tpl": "Gym A",\n  "date": "2026-12-16",\n  "min": 55,\n  "rpe": 7,\n  "notes": "",\n  "ex": [\n${line}\n  ],\n  "savedAt": "2026-12-16T18:00:00.000Z"\n}\n`;
+    expect(roundTrip('sessions/2026/2026-12-16_sabc.json', text)).toBe(text);
+    // Values that aren't an effort or a note are left out.
+    const s = normalizeSession({ kind: 'gym', date: '2026-12-16', id: 'x', ex: [{ name: 'A', sets: [], rpe: 'hard', notes: ' ' }] })!;
+    expect(s.ex).toEqual([{ name: 'A', unit: 'reps', sets: [] }]);
+  });
+
   it('writes a run on one line, intervals with reps before km', () => {
     const s: Session = {
       v: 1,

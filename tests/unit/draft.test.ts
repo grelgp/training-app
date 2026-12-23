@@ -1,10 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { setLang } from '../../src/core/i18n';
 import {
+  addRound,
   addSet,
+  blockOf,
+  blocks,
   build,
   buildRun,
-  bump,
   counts,
   cycleUnit,
   draftFrom,
@@ -12,9 +14,13 @@ import {
   guessUnit,
   mkEx,
   paceInfo,
-  removeSet,
+  removeRound,
+  roundDone,
   runMinDefault,
+  splitBlock,
+  supersets,
   tick,
+  tickRound,
   typeValue,
 } from '../../src/core/draft';
 import type { Ctx, GymDraft, RunDraft } from '../../src/core/draft';
@@ -207,20 +213,18 @@ describe('editing sets', () => {
     expect(typeValue(e, 0, 'kg', '')).toEqual([]);
   });
 
-  it('adds, removes and bumps sets, and cycles the unit', () => {
+  it('adds and removes sets, and cycles the unit', () => {
     const d = draft();
     const e = d.ex[0]!;
-    addSet(e);
+    addRound(d, 0);
     expect(e.sets).toHaveLength(5);
     expect(e.sets[4]).toMatchObject({ hk: '52.5', hv: '5', kg: '', v: '' });
     tick(d, 0, 0);
-    bump(e);
-    expect(e.sets.map((s) => s.kg)).toEqual(['52.5', '55', '55', '55', '55']);
-    expect(removeSet(e)).toBe(true);
+    expect(removeRound(d, 0)).toBe(true);
     expect(counts(d)).toEqual([1, 4 + 3 + 2 + 2]);
     const one = d.ex[2]!;
-    removeSet(one);
-    expect(removeSet(one)).toBe(false);
+    removeRound(d, 2);
+    expect(removeRound(d, 2)).toBe(false);
     cycleUnit(one);
     expect(one.unit).toBe('sec');
     cycleUnit(one);
@@ -236,11 +240,9 @@ describe('editing sets', () => {
       expect(e.sets[0]).toMatchObject({ hk: '52,5', kg: '' });
       tick(d, 0, 0);
       expect(e.sets[0]!.kg).toBe('52,5');
-      bump(e);
-      expect(e.sets.map((s) => s.kg)).toEqual(['52,5', '55', '55', '55']);
       e.sets[1]!.kg = '57,5';
       const s = gymSession(d, true, null, new Date(Date.UTC(2026, 11, 16, 10)));
-      expect(s!.ex![0]!.sets.map((x) => x.kg)).toEqual([52.5, 57.5, 55, 55]);
+      expect(s!.ex![0]!.sets.map((x) => x.kg)).toEqual([52.5, 57.5, 52.5, 52.5]);
     } finally {
       setLang('en');
     }
@@ -258,6 +260,126 @@ describe('editing sets', () => {
       ['', '8', true],
     ]);
     expect(d.ex[1]!.target).toBe('3 × 6–8');
+  });
+});
+
+/** Gym D: Squat · Calf raise + Leg raise (2 and 3 sets) · Leg curl. */
+export function supersetCtx(): Ctx {
+  const raw = JSON.parse(coachText());
+  raw.templates['Gym D'] = {
+    kind: 'gym',
+    sub: '',
+    ex: [
+      ['Squat', 2, '6', "2'"],
+      ['Calf raise', 2, '15', 'superset with leg raises'],
+      ['Leg raise', 3, '10', '75"'],
+      ['Leg curl', 2, '12', '60"'],
+    ],
+  };
+  return { coach: normalizeCoach(raw), S: [] };
+}
+
+describe('supersets', () => {
+  const draft = (): GymDraft => build(supersetCtx(), 'Gym D', Date.UTC(2026, 11, 16, 9), '2026-12-16');
+  const done = (d: GymDraft) => d.ex.map((e) => e.sets.map((s) => (s.done ? 1 : 0)).join(''));
+
+  it('chains an exercise whose rest says superset with the next one', () => {
+    const def = (rest: string): [string, number, string, string] => ['X', 3, '10', rest];
+    expect(supersets([def("2'"), def('superset'), def('60"'), def('90"')])).toEqual([undefined, 1, 1, undefined]);
+    // Three in a row, then another pair; the last exercise has nothing after it to go with.
+    expect(supersets([def('En superset avec X'), def('super-set'), def('60"'), def('superset'), def('superset with X')])).toEqual([1, 1, 1, 2, 2]);
+    expect(supersets([def('60"'), def('superset')])).toEqual([undefined, undefined]);
+  });
+
+  it('groups the workout into blocks, also when a saved session is opened', () => {
+    const d = draft();
+    expect(blocks(d)).toEqual([[0], [1, 2], [3]]);
+    expect(blockOf(d, 2)).toEqual([1, 2]);
+    const s = gymSession(d, true, null, new Date(0))!;
+    expect(blocks(draftFrom(supersetCtx(), s) as GymDraft)).toEqual([[0], [1, 2], [3]]);
+    // Without its partner, an exercise is on its own.
+    d.ex.splice(2, 1);
+    expect(blocks(d)).toEqual([[0], [1], [2]]);
+  });
+
+  it('ticks and unticks a whole round, also when one exercise has fewer sets', () => {
+    const d = draft();
+    expect(tickRound(d, 1, 0, 1000)).toBe(-1);
+    expect(done(d)).toEqual(['00', '10', '100', '00']);
+    expect(d.ex[2]!.sets[0]).toMatchObject({ v: '10', done: true });
+    expect(d.lastTick).toBe(1000);
+    expect(tickRound(d, 1, 2)).toBe(-1);
+    expect(done(d)).toEqual(['00', '10', '101', '00']);
+    expect(tickRound(d, 2, 0)).toBe(-1);
+    expect(done(d)).toEqual(['00', '00', '001', '00']);
+    // A round half done (ticked while split) is completed, not unticked.
+    tick(d, 1, 1);
+    expect(roundDone(d, 1, 1)).toBe(false);
+    tickRound(d, 1, 1);
+    expect(done(d)).toEqual(['00', '01', '011', '00']);
+  });
+
+  it('ticks nothing when a set of the round has no count, and says which', () => {
+    const d = draft();
+    d.ex[2]!.sets[0]!.hv = '';
+    expect(tickRound(d, 1, 0, 1000)).toBe(2);
+    expect(done(d)).toEqual(['00', '00', '000', '00']);
+    expect(d.lastTick).toBe(0);
+  });
+
+  it('adds and removes rounds: shorter exercises catch up first', () => {
+    const d = draft();
+    const n = () => d.ex.map((e) => e.sets.length);
+    addRound(d, 1);
+    expect(n()).toEqual([2, 3, 3, 2]);
+    addRound(d, 2);
+    expect(n()).toEqual([2, 4, 4, 2]);
+    for (let k = 0; k < 3; k++) expect(removeRound(d, 1)).toBe(true);
+    expect(n()).toEqual([2, 1, 1, 2]);
+    expect(removeRound(d, 1)).toBe(false);
+  });
+
+  it('splits and puts back together, keeping the ticks', () => {
+    const d = draft();
+    tickRound(d, 1, 0);
+    splitBlock(d, 2, true);
+    expect(blocks(d)).toEqual([[0], [1], [2], [3]]);
+    expect(done(d)).toEqual(['00', '10', '100', '00']);
+    splitBlock(d, 1, false);
+    expect(blocks(d)).toEqual([[0], [1, 2], [3]]);
+  });
+});
+
+describe('effort and note of an exercise', () => {
+  const at = new Date(Date.UTC(2026, 11, 16, 10));
+
+  it('are saved with the exercise, only when given, and come back when it is edited', () => {
+    const d = build(ctx(), 'Gym A', Date.UTC(2026, 11, 16, 9), '2026-12-16');
+    d.ex.forEach((e, i) => e.sets.forEach((_s, j) => tick(d, i, j, true)));
+    Object.assign(d.ex[0]!, { rpe: 8.5, notes: ' Last set slow ' });
+    Object.assign(d.ex[1]!, { rpe: null, notes: '  ', rate: true });
+    const s = gymSession(d, false, null, at)!;
+    expect(s.ex![0]).toEqual({ name: 'Bench press', unit: 'reps', sets: Array(4).fill({ kg: 52.5, reps: 5 }), rpe: 8.5, notes: 'Last set slow' });
+    expect(Object.keys(s.ex![1]!)).toEqual(['name', 'unit', 'sets']);
+    const e = (draftFrom(ctx(), s) as GymDraft).ex;
+    expect([e[0]!.rpe, e[0]!.notes, e[1]!.rpe, e[1]!.notes]).toEqual([8.5, 'Last set slow', null, '']);
+  });
+
+  it('show in the exercise\'s "last time" of the next workout', () => {
+    const c = ctx();
+    const last = c.S.find((s) => s.tpl === 'Gym A')!;
+    Object.assign(last.ex!.find((e) => e.name === 'Bench press')!, { rpe: 8.5, notes: 'Last set\nslow' });
+    expect(mkEx(c, 'Bench press', def(c, 'Gym A', 'Bench press'), 'Gym A').last).toBe('Mon 7 Dec: 50×5 ×3 · effort 8.5 · “Last set slow”');
+  });
+
+  it('keep the note of an exercise with no set done, in the session\'s notes', () => {
+    const d = build(ctx(), 'Gym A', Date.UTC(2026, 11, 16, 9), '2026-12-16');
+    tick(d, 0, 0);
+    d.notes = 'Short on time';
+    d.ex[1]!.notes = 'Machine taken';
+    const s = gymSession(d, false, null, at)!;
+    expect(s.ex!.map((e) => e.name)).toEqual(['Bench press']);
+    expect(s.notes).toBe('Short on time\nSeated row: Machine taken');
   });
 });
 

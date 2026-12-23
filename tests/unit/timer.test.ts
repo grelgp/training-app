@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { build, tick } from '../../src/core/draft';
+import { build, splitBlock, tick, tickRound } from '../../src/core/draft';
 import type { Ctx, DEx, GymDraft } from '../../src/core/draft';
 import {
   DEFAULT_REST,
@@ -16,6 +16,7 @@ import {
   restAt,
   restCues,
   restFor,
+  restName,
   skipReady,
   startRest,
   untickRest,
@@ -87,7 +88,9 @@ describe('rest text', () => {
     expect(restFor(curl)).toBe(DEFAULT_REST);
     bench.restSec = 150;
     expect(restFor(bench)).toBe(150);
-    expect(restFor({ ...row, rest: 'superset with face pulls' })).toBeNull();
+    expect(restFor({ ...row, rest: 'other side straight away' })).toBeNull();
+    // A superset's exercise left on its own rests like any other.
+    expect(restFor({ ...row, rest: 'superset with face pulls' })).toBe(DEFAULT_REST);
   });
 });
 
@@ -100,10 +103,10 @@ describe('rest timer', () => {
     expect(restAt(d.rest!, s(125))).toMatchObject({ left: -5, over: true, frac: 1 });
   });
 
-  it('clears instead for a superset, after the last set, and when editing', () => {
+  it('clears instead for a rest without a time, after the last set, and when editing', () => {
     const d = gymA();
     startRest(d, 0, 0, T);
-    d.ex[1]!.rest = 'superset with face pulls';
+    d.ex[1]!.rest = 'other side straight away';
     expect(startRest(d, 1, 0, T)).toBeNull();
     expect(d.rest).toBeNull();
 
@@ -159,6 +162,31 @@ describe('rest timer', () => {
     expect(d.rest).toBeNull();
   });
 
+  it('starts once a superset\'s round is done, with the rest of its last exercise', () => {
+    const d = gymA();
+    Object.assign(d.ex[1]!, { ss: 1, rest: 'superset with face pulls' });
+    Object.assign(d.ex[2]!, { ss: 1 });
+    tick(d, 1, 0, true, T);
+    expect(startRest(d, 1, 0, T)).toBeNull();
+    tickRound(d, 1, 0, T);
+    expect(startRest(d, 1, 0, T)).toEqual({ i: 2, j: 0, name: 'Face pull', from: T, end: s(60) });
+    expect(restName(d, d.rest!)).toBe('Seated row + Face pull');
+
+    // + changes the rest of the next rounds too; split, each exercise goes its own way.
+    adjustRest(d, 15, s(1));
+    tickRound(d, 1, 1, T);
+    expect(startRest(d, 1, 1, T)!.end).toBe(s(75));
+    splitBlock(d, 1, true);
+    expect(restName(d, d.rest!)).toBe('Face pull');
+    splitBlock(d, 1, false);
+
+    // Unticking another round leaves it; unticking its own cancels it.
+    untickRest(d, 1, 0);
+    expect(d.rest).not.toBeNull();
+    untickRest(d, 1, 1);
+    expect(d.rest).toBeNull();
+  });
+
   it('beeps on the last three seconds and at the end', () => {
     const d = gymA();
     const r = startRest(d, 2, 0, T)!;
@@ -172,6 +200,20 @@ describe('rest timer', () => {
 });
 
 describe('hold timer', () => {
+  it('ending a superset\'s round ticks the whole round; before its end, only its own set', () => {
+    const d = gymA();
+    Object.assign(d.ex[1]!, { ss: 1, rest: 'superset with face pulls' });
+    Object.assign(d.ex[2]!, { ss: 1, unit: 'sec' });
+    expect(recordHold(d, newHold(d.ex[2]!, 2, 0, T), 20, s(30), true)).toBe(true);
+    expect(d.ex[1]!.sets[0]).toMatchObject({ kg: '40', v: '10', done: true });
+    expect(d.ex[2]!.sets[0]).toMatchObject({ v: '20', done: true });
+    expect(d.rest).toMatchObject({ i: 2, j: 0, from: s(30), end: s(90) });
+    recordHold(d, newHold(d.ex[1]!, 1, 1, T), 12, s(120), true);
+    expect(d.ex[1]!.sets[1]!.done).toBe(true);
+    expect(d.ex[2]!.sets[1]!.done).toBe(false);
+    expect(d.rest).toBeNull();
+  });
+
   it('counts down from the typed time, else the hint', () => {
     const d = calPush();
     const e = d.ex[0]!;

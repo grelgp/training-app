@@ -80,6 +80,19 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.locator('#nav button[data-v="set"]').click();
     await check(page, '02-settings-empty', scheme);
     await page.locator('#nav button[data-v="today"]').click();
+    const coach = JSON.parse(gh.text('coach.json') ?? '{}');
+    coach.templates['Gym D'] = {
+      kind: 'gym',
+      sub: 'Supersets',
+      ex: [
+        ['Calf raise on the leg press', 3, '12–15', 'superset with leg raises'],
+        ['Hanging leg raise', 3, '10', '75"'],
+        ['Leg extension', 1, '10–12', 'superset with the hang'],
+        ['Dead hang', 2, '20–30', '60"', 'sec'],
+      ],
+    };
+    coach.next['Gym D|Calf raise on the leg press'] = { kg: 102.5, reps: 15, note: 'Slow on the way down, 2 s at the bottom.' };
+    gh.write('coach.json', JSON.stringify(coach, null, 2) + '\n');
     await connect(page, gh);
     await check(page, '03-today', scheme);
 
@@ -123,6 +136,22 @@ for (const scheme of ['light', 'dark'] as const) {
     await check(page, '10-sheet-finish', scheme, sheet);
     await page.locator('button[data-a="save"]').click();
     await expect(page.locator('#toast')).toContainText('Enregistré : Gym A');
+
+    // Supersets, one with a hold and fewer sets of its first exercise; efforts open and closed.
+    await page.locator('button[data-a="pick"][data-t="Gym D"]').click();
+    await page.locator('button[data-a="round"][data-i="0"][data-j="0"]').click();
+    await page.locator('button[data-a="rate"][data-i="0"]').click();
+    await page.locator('button[data-a="xrpe"][data-i="0"][data-v="8.5"]').click();
+    await page.locator('#xn-0').fill('Left calf tight on the last reps, easier with a slower tempo');
+    await page.locator('button[data-a="rate"][data-i="0"]').click();
+    await page.locator('button[data-a="rate"][data-i="1"]').click();
+    await expect(page.locator('#rest')).toBeVisible();
+    await check(page, '10a-superset', scheme);
+    await page.locator('button[data-a="sssplit"][data-i="0"]').click();
+    await check(page, '10a2-superset-split', scheme);
+    await page.locator('button[data-a="leave"]').click();
+    await page.locator('button[data-a="drop"]').click();
+    await page.locator('button[data-a="drop"]').click();
 
     await page.locator('button[data-a="pick"][data-t="Cal push"]').click();
     await check(page, '10b-cal-editor', scheme);

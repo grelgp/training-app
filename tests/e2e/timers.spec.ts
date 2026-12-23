@@ -240,6 +240,88 @@ test('timed sets have a hold timer that fills in the time: countdown, stopped, p
   expect((await probed(page)).lock).toBe(0);
 });
 
+test('a superset: one tick per round for both exercises, then the rest; split and put back', async ({ page }) => {
+  await probe(page);
+  const { gh } = await setup(page, { clock: 'fake' });
+  const coach = JSON.parse(gh.text('coach.json') ?? '{}');
+  coach.templates['Gym D'] = {
+    kind: 'gym',
+    sub: 'Superset',
+    ex: [
+      ['Calf raise', 3, '15', 'superset with leg raises'],
+      ['Leg raise', 3, '10', '75"'],
+      ['Leg extension', 1, '12', 'superset with the hang'],
+      ['Dead hang', 2, '20', '60"', 'sec'],
+    ],
+  };
+  coach.next['Gym D|Calf raise'] = { sets: 3, kg: 10, reps: 15 };
+  gh.write('coach.json', JSON.stringify(coach, null, 2) + '\n');
+  await connect(page, gh);
+  await page.clock.pauseAt(NOW.getTime() + 60_000);
+  const rest = page.locator('#rest'),
+    round = (i: number, j: number) => page.locator(`button[data-a="round"][data-i="${i}"][data-j="${j}"]`);
+
+  await page.locator('button[data-a="pick"][data-t="Gym D"]').click();
+  await expect(page.locator('#exs .ex')).toHaveCount(2);
+  await expect(page.locator('#ex0 .ss-h small')).toHaveText('enchaînés, repos 75"');
+  await expect(page.locator('#ex0 h3')).toHaveText(['A Calf raise', 'B Leg raise']);
+  await expect(page.locator('#ex0 .rnd .tk')).toHaveCount(3);
+
+  // One tick: both sets are done and the rest starts.
+  await round(0, 0).click();
+  await expect(page.locator('#kg-0-0')).toHaveValue('10');
+  await expect(page.locator('#v-0-0')).toHaveValue('15');
+  await expect(page.locator('#v-1-0')).toHaveValue('10');
+  await expect(round(0, 0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#setc')).toHaveText('2 séries faites sur 9');
+  await expect(rest.locator('small')).toHaveText('Repos · Calf raise + Leg raise');
+  await expect(rest.locator('b')).toHaveText('1:15');
+
+  // + changes the rest of the superset. A second tap unticks the round and cancels its rest.
+  await rest.locator('[data-a="radj"][data-v="15"]').click();
+  await expect(page.locator('#ex0 .ss-h small')).toHaveText('enchaînés, repos 1:30');
+  await round(0, 0).click();
+  await expect(page.locator('#setc')).toHaveText('0 série faite sur 9');
+  await expect(rest).toBeHidden();
+  await round(0, 0).click();
+  await page.locator('#v-1-1').fill('8');
+  await round(0, 1).click();
+  await expect(rest.locator('b')).toHaveText('1:30');
+
+  // Split (a machine is taken): each exercise ticks on its own again. Put back, the ticks are kept.
+  await page.locator('button[data-a="sssplit"][data-i="0"]').click();
+  await expect(page.locator('#exs .ex')).toHaveCount(3);
+  await page.locator('button[data-a="tick"][data-i="0"][data-j="2"]').click();
+  await expect(rest.locator('small')).toHaveText('Repos · Calf raise');
+  await page.locator('button[data-a="ssjoin"][data-i="0"]').click();
+  await expect(page.locator('#exs .ex')).toHaveCount(2);
+  await expect(round(0, 1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(round(0, 2)).toHaveAttribute('aria-pressed', 'false');
+
+  // A hold that ends the round ticks the round. Round 2 has only the hang.
+  await page.locator('button[data-a="hold"][data-i="3"][data-j="0"]').click();
+  await page.locator('#hold button[data-a="hgo"]').click();
+  await page.clock.runFor(20_000);
+  await expect(page.locator('#hold')).toBeHidden();
+  await expect(page.locator('#v-2-0')).toHaveValue('12');
+  await expect(round(2, 0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(rest.locator('b')).toHaveText('1:00');
+  await round(2, 1).click();
+
+  const before = gh.sessionPaths();
+  await page.locator('button[data-a="finish"]').click();
+  await page.locator('button[data-a="save"]').click();
+  await page.clock.runFor(1_000);
+  const path = await oneNewFile(gh, before);
+  expect(gh.text(path)).toContain(`  "ex": [
+    { "name": "Calf raise", "unit": "reps", "sets": [{ "kg": 10, "reps": 15 }, { "kg": 10, "reps": 15 }, { "kg": 10, "reps": 15 }] },
+    { "name": "Leg raise", "unit": "reps", "sets": [{ "reps": 10 }, { "reps": 8 }] },
+    { "name": "Leg extension", "unit": "reps", "sets": [{ "reps": 12 }] },
+    { "name": "Dead hang", "unit": "sec", "sets": [{ "sec": 20 }, { "sec": 20 }] }
+  ],
+`);
+});
+
 test('Settings turn the rest timer and the sound off and set the get-ready time', async ({ page }) => {
   await probe(page);
   await setup(page, { connect: true, clock: 'fake' });

@@ -118,9 +118,29 @@ Each exercise is `[name, sets, target, rest, unit]`. The unit is optional: `reps
 
 The rest sets the rest timer, so start it with a time: `2'`, `90"`, `1'30"`, `1:30`, `2 min`,
 `45 s`, or a range such as `2–3'` (the timer uses the lower end). Text after the time is fine
-(`2' · heavy day`). A rest without a time (`superset with Dip`, `other side straight away`) starts
-no timer. Put `/side` (or `/côté`) in the target of a timed exercise held on each side (`30/side`, `30/côté`), and
+(`2' · heavy day`). A rest without a time (`other side straight away`) starts no timer. Put `/side` (or `/côté`) in the target of a timed exercise held on each side (`30/side`, `30/côté`), and
 `max` in the target of a hold to the limit.
+
+**Supersets.** An exercise whose rest says `superset` is done back to back with the next one, and
+the last one of the group has the rest of the round:
+
+```json
+["Calf raise", 3, "15", "superset with leg raises"],
+["Leg raise", 3, "10", "90\""]
+```
+
+They show as one card of rounds: a single ✓ ticks a set of each and starts the rest (90 s when the
+last one gives no time). A hold that ends a round ticks the round too. **Split** (Séparer) turns them
+back into separate exercises for this workout, when a machine is taken for example, and **Put
+back** (Regrouper) undoes it. Three exercises or more work the same way.
+
+## Effort and note per exercise
+
+**Effort and note** (Effort et note), under each exercise, opens an effort (5 to 10, by halves from
+6) and a note, both optional. They are saved with the exercise in the session file (`rpe`,
+`notes`), show in its "Last" line the next time, and can be added later from History. The note of
+an exercise with no set ticked goes in the session's notes. The effort and notes of the whole
+session are still asked at the end.
 
 ## Add exercises during a workout
 
@@ -140,7 +160,7 @@ no timer. Put `/side` (or `/côté`) in the target of a timed exercise held on e
 
 ## Timers
 
-- **Rest.** Ticking a set starts a countdown above the Finish bar, from the exercise's rest
+- **Rest.** Ticking a set (or a superset's round) starts a countdown above the Finish bar, from the exercise's rest
   (90 s for an exercise without one, such as a new one added during the workout). −15 and +15 change
   it, and the new length is kept for the next sets of that exercise; Skip ends it. The last
   three seconds beep, the end beeps and vibrates, then the panel counts the time over until you

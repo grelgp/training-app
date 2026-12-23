@@ -3,9 +3,9 @@
 
 import { cNext, tplEx } from './coach';
 import { today, fmtD } from './dates';
-import { lab, mmss, setsLine } from './format';
+import { lab, mmss, ratingLine, setsLine } from './format';
 import { dec, lang, tr } from './i18n';
-import { newId, num, pad, r1 } from './util';
+import { newId, num, pad } from './util';
 import { UNITS } from './types';
 import type { Coach, ExDef, ExRec, Session, Unit } from './types';
 import type { Rest } from './timer';
@@ -29,6 +29,15 @@ export interface DEx {
   last: string;
   tip: string;
   sets: DSet[];
+  /** Neighbours with the same number are one superset (see `supersets`). */
+  ss?: number;
+  /** The superset was split during the workout: its exercises show and rest on their own. */
+  apart?: boolean;
+  /** This exercise's own effort and note, both optional. */
+  rpe?: number | null;
+  notes?: string;
+  /** Its effort and note panel is open. */
+  rate?: boolean;
 }
 
 interface DraftBase {
@@ -132,6 +141,94 @@ export const guessUnit = (n: string): Unit =>
       ? 'm'
       : 'reps';
 
+// Supersets. In a template, an exercise whose rest text says "superset" is done straight before the
+// next one. The app shows them as one block of rounds: one tick per round, then one rest.
+
+/** "superset", "en superset avec les dips", "Super-set". */
+export const isSuperset = (rest: string): boolean => /\bsuper[- ]?set/i.test(rest);
+
+/** Each template exercise's superset number, undefined outside one. */
+export function supersets(defs: ExDef[]): (number | undefined)[] {
+  let n = 0,
+    open = false;
+  return defs.map((d, k) => {
+    const chain = isSuperset(d[3]) && k < defs.length - 1,
+      id = open ? n : chain ? ++n : undefined;
+    open = chain;
+    return id;
+  });
+}
+
+const linked = (a: DEx | undefined, b: DEx | undefined): boolean => !!a && !!b && a.ss !== undefined && a.ss === b.ss;
+
+/** Indices of exercise i and its superset partners, in order; [i] alone when it is in none, or when split. */
+export function blockOf(d: GymDraft, i: number, split = false): number[] {
+  const on = (a: number, b: number): boolean => linked(d.ex[a], d.ex[b]) && (split || (!d.ex[a]?.apart && !d.ex[b]?.apart));
+  let a = i,
+    b = i;
+  while (on(a - 1, a)) a--;
+  while (on(b, b + 1)) b++;
+  return Array.from({ length: b - a + 1 }, (_, k) => a + k);
+}
+
+/** The workout as shown: each superset's exercises together, the others alone. */
+export function blocks(d: GymDraft): number[][] {
+  const out: number[][] = [];
+  for (let i = 0; i < d.ex.length; i += (out.at(-1) as number[]).length) out.push(blockOf(d, i));
+  return out;
+}
+
+/** The exercises of i's superset that have a set j: round j. They may not all have as many sets. */
+export const roundOf = (d: GymDraft, i: number, j: number): number[] => blockOf(d, i).filter((k) => d.ex[k]?.sets[j]);
+
+export const roundDone = (d: GymDraft, i: number, j: number): boolean => roundOf(d, i, j).every((k) => d.ex[k]?.sets[j]?.done);
+
+/** The most sets an exercise of the block has: its rounds. */
+export const rounds = (d: GymDraft, b: number[]): number => Math.max(0, ...b.map((k) => d.ex[k]?.sets.length ?? 0));
+
+/**
+ * Tick every set of round j, or untick them all when the round is done. Like `tick`, empty sets are
+ * filled from their hints. When one has no count, nothing is ticked and its exercise is returned; else -1.
+ */
+export function tickRound(d: GymDraft, i: number, j: number, now: number = Date.now()): number {
+  const r = roundOf(d, i, j),
+    set = (k: number): DSet => d.ex[k]?.sets[j] as DSet;
+  if (roundDone(d, i, j)) {
+    for (const k of r) set(k).done = false;
+    return -1;
+  }
+  const todo = r.filter((k) => !set(k).done),
+    before = d.lastTick,
+    miss = todo.filter((k) => !tick(d, k, j, true, now))[0];
+  if (miss === undefined) return -1;
+  for (const k of todo) set(k).done = false;
+  d.lastTick = before;
+  return miss;
+}
+
+/** One more round: first fill up exercises with fewer sets than the others, then one set each. */
+export function addRound(d: GymDraft, i: number): void {
+  const b = blockOf(d, i).map((k) => d.ex[k] as DEx),
+    n = Math.max(...b.map((e) => e.sets.length)),
+    short = b.filter((e) => e.sets.length < n);
+  if (!short.length) for (const e of b) addSet(e);
+  for (const e of short) while (e.sets.length < n) addSet(e);
+}
+
+/** Take the last round off. False when only one is left. */
+export function removeRound(d: GymDraft, i: number): boolean {
+  const b = blockOf(d, i),
+    n = rounds(d, b);
+  if (n <= 1) return false;
+  for (const k of b) if (d.ex[k]?.sets.length === n) d.ex[k]?.sets.pop();
+  return true;
+}
+
+/** Split a superset into exercises on their own, or put it back together. The ticks stay. */
+export function splitBlock(d: GymDraft, i: number, apart: boolean): void {
+  for (const k of blockOf(d, i, true)) (d.ex[k] as DEx).apart = apart;
+}
+
 interface Prev {
   s: Session;
   e: ExRec;
@@ -207,7 +304,7 @@ export function mkEx(c: Ctx, name: string, def: ExDef | null, tpl: string): DEx 
     unit,
     target: def ? def[1] + ' × ' + def[2] : '',
     rest: def ? def[3] : '',
-    last: p ? (p.same ? '' : '(' + lab(p.s.tpl) + ') ') + fmtD(p.s.date) + tr(': ', ' : ') + setsLine(p.e, p.s.kind) : '',
+    last: p ? (p.same ? '' : '(' + lab(p.s.tpl) + ') ') + fmtD(p.s.date) + tr(': ', ' : ') + setsLine(p.e, p.s.kind) + ratingLine(p.e, ' · ') : '',
     tip,
     sets,
   };
@@ -220,7 +317,8 @@ export function build(c: Ctx, name: string, now: number = Date.now(), date: stri
     last = c.S.find((s) => s.tpl === name && s.ex);
   const extra = last?.ex ? last.ex.filter((e) => !tex.some((d) => d[0] === e.name)).map((e) => e.name) : [];
   const id = newId(now),
-    cx = { ...c, draftId: id };
+    cx = { ...c, draftId: id },
+    ss = supersets(tex);
   return {
     id,
     kind: t.kind,
@@ -232,7 +330,7 @@ export function build(c: Ctx, name: string, now: number = Date.now(), date: stri
     start: now,
     lastTick: 0,
     editing: false,
-    ex: [...tex.map((d) => mkEx(cx, d[0], d, name)), ...extra.map((n) => mkEx(cx, n, null, name))],
+    ex: [...tex.map((d, k) => ({ ...mkEx(cx, d[0], d, name), ss: ss[k] })), ...extra.map((n) => mkEx(cx, n, null, name))],
   };
 }
 
@@ -299,14 +397,16 @@ export function draftFrom(c: Ctx, s: Session): Draft {
       ss: r.sec ? pad(Math.round(r.sec % 60)) : '',
     };
   }
-  const defs = tplEx(c.coach, s.tpl);
+  const defs = tplEx(c.coach, s.tpl),
+    ss = supersets(defs);
   return {
     ...base,
     kind: s.kind === 'cal' ? 'cal' : 'gym',
     tpl: s.tpl,
     ex: (s.ex || []).map((e) => {
       const u = e.unit || 'reps',
-        d = defs.find((x) => x[0] === e.name);
+        k = defs.findIndex((x) => x[0] === e.name),
+        d = defs[k];
       return {
         name: e.name,
         unit: u,
@@ -321,6 +421,9 @@ export function draftFrom(c: Ctx, s: Session): Draft {
           hv: '',
           done: true,
         })),
+        ss: ss[k],
+        rpe: e.rpe ?? null,
+        notes: e.notes ?? '',
       };
     }),
   };
@@ -373,21 +476,6 @@ export function addSet(e: DEx): void {
     hv: l ? (l.v !== '' ? l.v : l.hv) : '',
     done: false,
   });
-}
-
-export function removeSet(e: DEx): boolean {
-  if (e.sets.length <= 1) return false;
-  e.sets.pop();
-  return true;
-}
-
-/** +2.5 kg on every set not ticked yet. */
-export function bump(e: DEx): void {
-  for (const s of e.sets)
-    if (!s.done) {
-      const x = num(s.kg !== '' ? s.kg : s.hk);
-      s.kg = dec(r1((x > 0 ? x : 0) + 2.5));
-    }
 }
 
 export function cycleUnit(e: DEx): void {

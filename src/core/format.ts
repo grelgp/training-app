@@ -101,6 +101,16 @@ export function setsLine(e: ExRec, kind: Kind): string {
   return out.join(', ');
 }
 
+/**
+ * An exercise's own effort and note: `effort 8,5 · « dos qui fatigue »`, or '' when it has none.
+ * `before` goes in front of what there is.
+ */
+export function ratingLine(e: { rpe?: number | null; notes?: string }, before = ''): string {
+  const note = (e.notes ?? '').replace(/\s+/g, ' ').trim(),
+    t = [e.rpe ? 'effort ' + dec(e.rpe) : '', note ? tr('“', '« ') + note + tr('”', ' »') : ''].filter(Boolean).join(' · ');
+  return t && before + t;
+}
+
 export function topSet(e: ExRec, kind: Kind): string {
   const u = e.unit || 'reps';
   let b: SetRec | null = null;

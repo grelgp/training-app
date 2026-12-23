@@ -20,11 +20,11 @@ export function gymSession(
   orig: Session | null = null,
   now: Date = new Date(),
 ): Session | null {
-  const ex: ExRec[] = d.ex
-    .map((e) => ({
-      name: e.name,
-      unit: e.unit,
-      sets: e.sets
+  const ex: ExRec[] = [],
+    /** Notes of exercises with no set to save: they go in the session's notes, so they aren't lost. */
+    loose: string[] = [];
+  for (const e of d.ex) {
+    const sets = e.sets
         .filter((s) => s.done || force)
         .map((s) => {
           const kg = num(s.kg !== '' ? s.kg : s.hk),
@@ -36,8 +36,10 @@ export function gymSession(
           return o;
         })
         .filter((s): s is SetRec => !!s),
-    }))
-    .filter((e) => e.sets.length);
+      note = notesOf(e.notes);
+    if (sets.length) ex.push({ name: e.name, unit: e.unit, sets, ...(e.rpe ? { rpe: e.rpe } : {}), ...(note ? { notes: note } : {}) });
+    else if (note) loose.push(e.name + ': ' + note);
+  }
   if (!ex.length) return null;
   return withExtras(
     {
@@ -48,7 +50,7 @@ export function gymSession(
       date: d.date || today(),
       min: Math.round(num(d.min)) || null,
       rpe: d.rpe || null,
-      notes: notesOf(d.notes),
+      notes: [notesOf(d.notes), ...loose].filter(Boolean).join('\n'),
       ex,
       savedAt: now.toISOString(),
     },

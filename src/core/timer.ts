@@ -2,7 +2,7 @@
 // timed sets (unit sec). Plain data and pure functions: main.ts runs the clock, the sounds and the
 // painting. Times are ms timestamps; lengths are seconds.
 
-import { counts, tick } from './draft';
+import { blockOf, counts, isSuperset, roundDone, roundOf, tick, tickRound } from './draft';
 import type { DEx, GymDraft } from './draft';
 import { num } from './util';
 
@@ -109,26 +109,45 @@ export function parseRest(text: string): { lo: number; hi: number } | null {
 // Rest
 
 /**
- * Seconds of rest after a set of this exercise: the length set with − and + during this workout,
- * else the low end of the template's rest, else DEFAULT_REST when the template gives none. Null
- * when the rest is text without a time (a superset, "other side straight away").
+ * Seconds of rest after a set of this exercise on its own: the length set with − and + during this
+ * workout, else the low end of the template's rest, else DEFAULT_REST when the template gives none
+ * (or says "superset", with its partner gone). Null when the rest is other text without a time
+ * ("other side straight away").
  */
 export function restFor(e: DEx): number | null {
   if (e.restSec && e.restSec > 0) return e.restSec;
   const t = (e.rest || '').trim();
-  return t ? (parseRest(t)?.lo ?? null) : DEFAULT_REST;
+  return (t && parseRest(t)?.lo) || (!t || isSuperset(t) ? DEFAULT_REST : null);
 }
 
 /**
- * Start the rest after set j of exercise i, ticked at `now`. Clears the last one instead when the
- * exercise has no rest time, when every set is done, or when editing a saved session.
+ * The exercise whose rest follows each round of a superset: the last one with a length set with −
+ * and +, else the last one with a time in the template, else the last one.
+ */
+export function restOwner(d: GymDraft, b: number[]): DEx {
+  const es = b.map((k) => d.ex[k] as DEx).reverse();
+  return es.find((e) => e.restSec) ?? es.find((e) => parseRest(e.rest)) ?? (es[0] as DEx);
+}
+
+/**
+ * Start the rest after set j of exercise i, ticked at `now`; in a superset, once round j is done.
+ * Clears the last one instead when there is no rest time, when every set is done, or when editing
+ * a saved session.
  */
 export function startRest(d: GymDraft, i: number, j: number, now: number): Rest | null {
-  const e = d.ex[i],
-    sec = e && !d.editing ? restFor(e) : null,
+  const b = blockOf(d, i),
+    k = b[b.length - 1] as number,
+    e = d.ex[k],
+    sec = !e || d.editing || (b.length > 1 && !roundDone(d, i, j)) ? null : restFor(restOwner(d, b)),
     [n, t] = counts(d);
-  d.rest = e && sec && n < t ? { i, j, name: e.name, from: now, end: now + sec * 1000 } : null;
+  d.rest = e && sec && n < t ? { i: k, j, name: e.name, from: now, end: now + sec * 1000 } : null;
   return d.rest;
+}
+
+/** What a rest follows, for its label: the exercise, or the superset's exercises. */
+export function restName(d: GymDraft, r: Rest): string {
+  const i = restIndex(d, r);
+  return i < 0 ? r.name : blockOf(d, i).map((k) => d.ex[k]?.name).join(' + ');
 }
 
 /** Index of the exercise a rest belongs to, even if one above it was removed since; -1 if gone. */
@@ -140,14 +159,15 @@ export function adjustRest(d: GymDraft, delta: number, now: number): void {
   const r = d.rest;
   if (!r || now >= r.end) return;
   r.end = Math.max(now, r.end + delta * 1000);
-  const e = d.ex[restIndex(d, r)];
+  const i = restIndex(d, r),
+    e = i < 0 ? null : restOwner(d, blockOf(d, i));
   if (e) e.restSec = Math.max(REST_STEP, Math.round((r.end - r.from) / 1000));
 }
 
-/** Unticking the set that started the rest cancels it. */
+/** Unticking the set (or the superset round) that started the rest cancels it. */
 export function untickRest(d: GymDraft, i: number, j: number): void {
   const r = d.rest;
-  if (r && r.j === j && d.ex[i]?.name === r.name) d.rest = null;
+  if (r && r.j === j && blockOf(d, i).some((k) => d.ex[k]?.name === r.name)) d.rest = null;
 }
 
 export interface RestState {
@@ -255,7 +275,8 @@ export function dueCue(cues: readonly Cue[], prev: number, now: number): CueKind
 
 /**
  * Write `sec` in the hold's set and tick it as of `at`, then start the rest from `at` (when
- * `rest`). False if the set is gone or nothing was held.
+ * `rest`). A hold that ends a superset's round ticks the whole round. False if the set is gone or
+ * nothing was held.
  */
 export function recordHold(d: GymDraft, h: Hold, sec: number, at: number, rest: boolean): boolean {
   const e = d.ex[h.i],
@@ -263,6 +284,7 @@ export function recordHold(d: GymDraft, h: Hold, sec: number, at: number, rest: 
   if (!e || !s || e.name !== h.name || !(sec >= 1)) return false;
   s.v = String(sec);
   tick(d, h.i, h.j, true, at);
+  if (roundOf(d, h.i, h.j).at(-1) === h.i && !roundDone(d, h.i, h.j)) tickRound(d, h.i, h.j, at);
   if (rest) startRest(d, h.i, h.j, at);
   return true;
 }

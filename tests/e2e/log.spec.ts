@@ -144,6 +144,62 @@ test('logs gym, boxing and a run, and writes the exact files', async ({ page }) 
   expect(consoleLines.filter((l) => l.startsWith('pageerror'))).toEqual([]);
 });
 
+test('an exercise has its own optional effort and note, saved with it', async ({ page }) => {
+  const { gh } = await setup(page, { connect: true });
+  const row = (i: number) => page.locator(`button[data-a="rate"][data-i="${i}"]`),
+    rpe = (i: number, v: number) => page.locator(`button[data-a="xrpe"][data-i="${i}"][data-v="${v}"]`);
+  await page.locator('button[data-a="start"][data-t="Gym B"]').click();
+  await page.locator('#kg-0-0').fill('60');
+  await page.locator('button[data-a="all"][data-i="0"]').click();
+  await page.locator('button[data-a="all"][data-i="1"]').click();
+  // The +2.5 kg button is gone.
+  await expect(page.locator('#ex0 .ex-f button')).toHaveText(['+ Série', '− Série', '✓ Tout']);
+
+  await expect(row(0)).toContainText('Effort et note');
+  await expect(rpe(0, 8)).toHaveCount(0);
+  await row(0).click();
+  await rpe(0, 8).click();
+  await rpe(0, 8.5).click();
+  await expect(page.locator('#ex0 .chip.on')).toHaveText('8,5');
+  await page.locator('#xn-0').fill('Dernière série lente');
+  // Ticking a set meanwhile keeps the panel and what was typed.
+  await page.locator('button[data-a="tick"][data-i="0"][data-j="2"]').click();
+  await page.locator('button[data-a="tick"][data-i="0"][data-j="2"]').click();
+  await expect(page.locator('#xn-0')).toHaveValue('Dernière série lente');
+  await row(0).click();
+  await expect(row(0).locator('.t')).toHaveText('Effort 8,5 · « Dernière série lente »');
+
+  // It survives closing the app. A second tap on an effort takes it off.
+  await page.reload();
+  await page.locator('button[data-a="resume"]').click();
+  await expect(row(0).locator('.t')).toHaveText('Effort 8,5 · « Dernière série lente »');
+  await row(1).click();
+  await rpe(1, 7).click();
+  await rpe(1, 7).click();
+  await expect(page.locator('#ex1 .chip.on')).toHaveCount(0);
+
+  const before = gh.sessionPaths();
+  await page.locator('button[data-a="finish"]').click();
+  await page.locator('button[data-a="save"]').click();
+  const path = await oneNewFile(gh, before);
+  expect(gh.text(path)).toContain(`  "ex": [
+    { "name": "Back squat", "unit": "reps", "sets": [{ "kg": 60, "reps": 6 }, { "kg": 60, "reps": 6 }, { "kg": 60, "reps": 6 }], "rpe": 8.5, "notes": "Dernière série lente" },
+    { "name": "Leg curl", "unit": "reps", "sets": [{ "kg": 30, "reps": 12 }, { "kg": 30, "reps": 12 }] }
+  ],
+`);
+
+  // Added afterwards, from History.
+  await page.locator('#nav button[data-v="log"]').click();
+  await page.locator(`button[data-a="open"][data-id="${idOf(path)}"]`).click();
+  await expect(row(0).locator('.t')).toHaveText('Effort 8,5 · « Dernière série lente »');
+  await row(1).click();
+  await rpe(1, 6.5).click();
+  await page.locator('button[data-a="finish"]').click();
+  await page.locator('button[data-a="save"]').click();
+  await expect.poll(() => gh.text(path)).toContain('{ "kg": 30, "reps": 12 }], "rpe": 6.5 }');
+  expect(gh.text(path)).toContain('"rpe": 8.5, "notes": "Dernière série lente" },');
+});
+
 test('logs offline and syncs when the connection is back', async ({ page, context }) => {
   const { gh } = await setup(page, { connect: true });
   const pill = page.locator('.pill').first();

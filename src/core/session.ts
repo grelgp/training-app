@@ -3,7 +3,7 @@ import { KINDS, UNITS } from './types';
 import type { ExRec, Kind, RunRec, Session, SetRec, Unit } from './types';
 
 const KNOWN = ['v', 'id', 'kind', 'tpl', 'date', 'min', 'rpe', 'notes', 'ex', 'run', 'savedAt'];
-const EX_KEYS = ['name', 'unit', 'sets'];
+const EX_KEYS = ['name', 'unit', 'sets', 'rpe', 'notes'];
 const SET_KEYS = ['kg', 'reps', 'sec', 'm'];
 const RUN_KEYS = ['type', 'reps', 'km', 'sec', 'hr'];
 
@@ -90,11 +90,16 @@ function normSet(x: unknown): SetRec | null {
 
 function normEx(x: unknown): ExRec | null {
   if (!isObj(x) || typeof x.name !== 'string' || !x.name) return null;
-  return {
-    name: x.name,
-    unit: UNITS.includes(x.unit as Unit) ? (x.unit as Unit) : 'reps',
-    sets: Array.isArray(x.sets) ? x.sets.map(normSet).filter((s): s is SetRec => !!s) : [],
-  };
+  const e: ExRec = {
+      name: x.name,
+      unit: UNITS.includes(x.unit as Unit) ? (x.unit as Unit) : 'reps',
+      sets: Array.isArray(x.sets) ? x.sets.map(normSet).filter((s): s is SetRec => !!s) : [],
+    },
+    rpe = toNum(x.rpe),
+    notes = toStr(x.notes);
+  if (rpe !== undefined && rpe > 0) e.rpe = rpe;
+  if (notes.trim()) e.notes = notes;
+  return e;
 }
 
 function normRun(x: Record<string, unknown>): RunRec {

@@ -24,6 +24,9 @@ export interface ExRec {
   name: string;
   unit: Unit;
   sets: SetRec[];
+  /** This exercise's own effort (1–10, halves allowed) and note, when given during the workout. */
+  rpe?: number;
+  notes?: string;
 }
 
 /** For Intervals, km is one rep's distance and sec the average rep time; otherwise the whole effort. */

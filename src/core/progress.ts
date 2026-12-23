@@ -2,7 +2,7 @@
 
 import { profileText } from './coach';
 import { addDays, fmtD, monday } from './dates';
-import { e1rm, fmtSet, kindName, lab, mmss, runLabel, runLine, runName, setsLine, title } from './format';
+import { e1rm, fmtSet, kindName, lab, mmss, ratingLine, runLabel, runLine, runName, setsLine, title } from './format';
 import { lang, pl, tr } from './i18n';
 import { kgS, lcFirst } from './util';
 import { TARGET_KINDS } from './types';
@@ -225,7 +225,7 @@ export function exportText(c: Coach, S: Session[], todayStr: string): string {
         .filter(Boolean)
         .join(' · '),
     );
-    for (const e of s.ex || []) L.push('  ' + e.name + tr(': ', ' : ') + setsLine(e, s.kind));
+    for (const e of s.ex || []) L.push('  ' + e.name + tr(': ', ' : ') + setsLine(e, s.kind) + ratingLine(e, ' · '));
     if (s.notes) L.push(tr('  Note: ', '  Note : ') + String(s.notes).replace(/\s+/g, ' '));
   }
   return L.join('\n');

@@ -6,7 +6,7 @@ import { profileText } from '../../src/core/coach';
 import { fmtD } from '../../src/core/dates';
 import { mkEx, paceInfo } from '../../src/core/draft';
 import type { RunDraft } from '../../src/core/draft';
-import { fmtSet, kindName, lab, runLabel, runLine, runName, summary, title, unitName } from '../../src/core/format';
+import { fmtSet, kindName, lab, ratingLine, runLabel, runLine, runName, summary, title, unitName } from '../../src/core/format';
 import { DEFAULT_LANG, dec, lang, locale, pl, setLang, tr } from '../../src/core/i18n';
 import { exportText, goalRows } from '../../src/core/progress';
 import { commitMessage, serializeSession } from '../../src/core/session';
@@ -152,6 +152,23 @@ describe('French wording', () => {
       '  Dip : +5×6, PDC×8 ×2',
       '2026-12-10 jeu. · Course Footing · 45 min · RPE 4 · 6,5 km en 39:00 · 6:00 /km · FC 142',
     ]);
+  });
+});
+
+describe('an exercise\'s effort and note', () => {
+  it('reads with a decimal comma and « » in French', () => {
+    const e = { rpe: 8.5, notes: 'dos\nfatigué' };
+    expect(sp(ratingLine(e))).toBe('effort 8,5 · « dos fatigué »');
+    expect(ratingLine({ rpe: 8 }, ' · ')).toBe(' · effort 8');
+    expect(ratingLine({ notes: ' ' }, ' · ')).toBe('');
+    setLang('en');
+    expect(ratingLine(e)).toBe('effort 8.5 · “dos fatigué”');
+  });
+
+  it('goes in the copied log', () => {
+    const S = fixtureSessions();
+    Object.assign(S.find((s) => s.tpl === 'Cal push')!.ex![1]!, { rpe: 9 });
+    expect(sp(exportText(fixtureCoach(), S, '2026-12-16'))).toContain('\n  Dip : +5×6, PDC×8 ×2 · effort 9\n');
   });
 });
 
