@@ -11,7 +11,8 @@ import { allNames, findDef, lastDone, newName, pickGroups, sameName, searchNames
 import type { PickGroup } from '../core/picker';
 import { goalRows, liftRows, weekHistory } from '../core/progress';
 import type { Link } from '../core/theme';
-import { DEFAULT_REST, READY_CHOICES, parseRest, restOwner } from '../core/timer';
+import { DEFAULT_REST, READY_CHOICES, TONES, VOLUME_STEP, parseRest, restOwner } from '../core/timer';
+import type { Tone } from '../core/timer';
 import type { Hold } from '../core/timer';
 import { TARGET_KINDS } from '../core/types';
 import type { Kind, PlanItem, Session } from '../core/types';
@@ -19,7 +20,7 @@ import { esc, kgS, num } from '../core/util';
 import { NEEDS_USER, changes } from '../data/sync';
 import type { Settings } from '../data/store';
 import { prefs, st, svc } from './state';
-import type { Pick } from './state';
+import type { Pick, TimerPrefs } from './state';
 
 export const RPE = [5, 6, 7, 8, 9, 10];
 export const SPORTS = ['Padel', 'Pickleball', 'MTB', 'Other'];
@@ -401,6 +402,31 @@ export function vSettings(): string {
 const toggle = (k: string, on: boolean, title: string, sub: string): string =>
   `<button class="tg" role="switch" aria-checked="${on}" data-a="pref" data-k="${k}"><span><b>${title}</b><small>${sub}</small></span><i aria-hidden="true"></i></button>`;
 
+const toneName = (t: Tone): string =>
+  t === 'soft' ? tr('Soft', 'Doux') : t === 'sharp' ? tr('Sharp', 'Perçant') : tr('Classic', 'Classique');
+
+const percent = (n: number): string => tr(`${n}%`, `${n}\u00a0%`);
+
+/** The volume and the choice of beeps, under the Sound switch while it is on. */
+const soundRows = (p: TimerPrefs): string =>
+  `<div class="snd"><label for="t-vol">Volume<output id="t-volv" for="t-vol">${percent(p.volume)}</output></label><input id="t-vol" type="range" min="${VOLUME_STEP}" max="100" step="${VOLUME_STEP}" value="${p.volume}" aria-valuetext="${percent(p.volume)}" style="--v:${p.volume}">` +
+  `<div class="chips" role="radiogroup" aria-label="${tr('Type of beep', 'Type de bip')}">${TONES.map(
+    (t) =>
+      `<button class="chip${p.tone === t ? ' on' : ''}" role="radio" aria-checked="${p.tone === t}" data-a="pref" data-k="tone" data-v="${t}">${toneName(t)}</button>`,
+  ).join('')}</div><p class="hint">${tr(
+    'Tap a sound to hear it. Sharp is the easiest to hear over music. The volume also depends on your phone’s media volume.',
+    'Touche un son pour l’écouter. Perçant s’entend le mieux par-dessus la musique. Le volume dépend aussi de celui des médias du téléphone.',
+  )}</p></div>`;
+
+/** Show the slider's value while it moves. */
+export function paintVolume(t: HTMLInputElement): void {
+  const s = percent(Number(t.value)),
+    o = document.getElementById('t-volv');
+  t.style.setProperty('--v', t.value);
+  t.setAttribute('aria-valuetext', s);
+  if (o) o.textContent = s;
+}
+
 export function timersCard(): string {
   const p = prefs();
   return (
@@ -416,6 +442,7 @@ export function timersCard(): string {
       tr('Sound', 'Son'),
       tr('Beeps for the last seconds of rests and holds', 'Bips pour les dernières secondes des repos et des maintiens'),
     ) +
+    (p.sound ? soundRows(p) : '') +
     `<div class="lbl tsep">${tr('Get ready before a hold', 'Préparation avant un maintien')}</div><div class="chips">${READY_CHOICES.map(
       (n) => `<button class="chip${p.ready === n ? ' on' : ''}" data-a="pref" data-k="ready" data-v="${n}">${n} s</button>`,
     ).join('')}</div>` +

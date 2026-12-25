@@ -9,6 +9,12 @@ import { num } from './util';
 /** Get-ready seconds before a hold, unless set otherwise in Settings. */
 export const READY = 5;
 export const READY_CHOICES = [3, 5, 10, 15];
+/** The beeps to choose from, softest first. */
+export const TONES = ['soft', 'classic', 'sharp'] as const;
+export type Tone = (typeof TONES)[number];
+/** Volume of the beeps, %, on top of the phone's own. The default is as loud as before there was a choice. */
+export const VOLUME = 70;
+export const VOLUME_STEP = 10;
 /** Seconds to switch sides in the middle of a per-side hold. */
 export const SWITCH = 5;
 /** Rest after a set when the template gives none (an exercise added during the workout, Free). */
@@ -190,6 +196,15 @@ export function restCues(r: Rest): Cue[] {
   c.push([r.end, 'end']);
   return c;
 }
+
+/** A stored or typed volume as a step of the slider; the default when it isn't a number. */
+export function volumeOf(v: unknown): number {
+  const n = typeof v === 'number' ? v : NaN;
+  return Number.isFinite(n) ? Math.min(100, Math.max(VOLUME_STEP, Math.round(n / VOLUME_STEP) * VOLUME_STEP)) : VOLUME;
+}
+
+/** The peak gain for a volume: squared, since ears hear loudness on a curve. */
+export const gainOf = (volume: number): number => (volume / 100) ** 2;
 
 // Holds
 

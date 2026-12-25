@@ -6,6 +6,7 @@ import {
   READY,
   adjustRest,
   dueCue,
+  gainOf,
   heldSec,
   holdAt,
   holdCues,
@@ -20,6 +21,7 @@ import {
   skipReady,
   startRest,
   untickRest,
+  volumeOf,
 } from '../../src/core/timer';
 import { fixtureCoach, fixtureSessions } from '../support/fixtures';
 
@@ -341,5 +343,19 @@ describe('hold timer', () => {
     expect(recordHold(d, h2, 0, T, true)).toBe(false);
     d.ex.splice(0, 1);
     expect(recordHold(d, h2, 20, T, true)).toBe(false);
+  });
+});
+
+describe('volume', () => {
+  it('keeps a step of the slider, and the default for anything else', () => {
+    expect([10, 40, 100].map(volumeOf)).toEqual([10, 40, 100]);
+    expect([0, -5, 44, 250].map(volumeOf)).toEqual([10, 10, 40, 100]);
+    expect([undefined, null, '50', NaN].map(volumeOf)).toEqual([70, 70, 70, 70]);
+  });
+
+  it('is as loud as before by default, and never clips', () => {
+    expect(gainOf(volumeOf(undefined))).toBeCloseTo(0.5, 1);
+    expect(gainOf(100)).toBe(1);
+    expect(gainOf(10)).toBeGreaterThan(0.0001);
   });
 });

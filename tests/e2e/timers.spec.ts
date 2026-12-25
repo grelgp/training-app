@@ -10,13 +10,16 @@ import { NOW, connect, oneNewFile, setup } from './helpers';
 interface Probe {
   vib: number[][];
   beeps: number;
+  /** The wave of each beep, and the loudest gain asked for since the last reset. */
+  waves: string[];
+  peak: number;
   /** Screen wake locks held. */
   lock: number;
 }
 
 async function probe(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const p: Probe = { vib: [], beeps: 0, lock: 0 };
+    const p: Probe = { vib: [], beeps: 0, waves: [], peak: 0, lock: 0 };
     (window as unknown as { __probe: Probe }).__probe = p;
     navigator.vibrate = ((v: number | Iterable<number>) => {
       p.vib.push(typeof v === 'number' ? [v] : [...v]);
@@ -25,7 +28,18 @@ async function probe(page: Page): Promise<void> {
     const osc = AudioContext.prototype.createOscillator;
     AudioContext.prototype.createOscillator = function (this: AudioContext) {
       p.beeps++;
-      return osc.call(this);
+      const o = osc.call(this),
+        start = o.start;
+      o.start = (at?: number) => {
+        p.waves.push(o.type);
+        start.call(o, at);
+      };
+      return o;
+    };
+    const ramp = AudioParam.prototype.exponentialRampToValueAtTime;
+    AudioParam.prototype.exponentialRampToValueAtTime = function (this: AudioParam, v: number, at: number) {
+      p.peak = Math.max(p.peak, v);
+      return ramp.call(this, v, at);
     };
     Object.defineProperty(navigator, 'wakeLock', {
       value: {
@@ -365,4 +379,66 @@ test('Settings turn the rest timer and the sound off and set the get-ready time'
   const p = await probed(page);
   expect(p.vib).toEqual([[300, 120, 300]]);
   expect(p.beeps).toBe(0);
+});
+
+test('Settings change the volume and the type of beep, play them, and the timers use them', async ({ page }) => {
+  await probe(page);
+  await setup(page, { connect: true, clock: 'fake' });
+  await page.clock.pauseAt(NOW.getTime() + 60_000);
+  const reset = () =>
+    page.evaluate(() => Object.assign((window as unknown as { __probe: Probe }).__probe, { vib: [], waves: [], peak: 0 }));
+  const vol = page.locator('#t-vol'),
+    tone = (v: string) => page.locator(`button[data-a="pref"][data-k="tone"][data-v="${v}"]`);
+
+  await page.locator('#nav button[data-v="set"]').click();
+  await expect(vol).toHaveValue('70');
+  await expect(tone('classic')).toHaveAttribute('aria-checked', 'true');
+  await tone('sharp').click();
+  await expect(tone('sharp')).toHaveAttribute('aria-checked', 'true');
+  await expect.poll(async () => (await probed(page)).waves).toEqual(['square', 'square', 'square']);
+  expect((await probed(page)).peak).toBeCloseTo(0.49);
+
+  await reset();
+  await vol.fill('30');
+  await expect(page.locator('#t-volv')).toHaveText('30 %');
+  await vol.dispatchEvent('change');
+  await expect.poll(async () => (await probed(page)).peak).toBeCloseTo(0.09);
+  // Trying a sound doesn't vibrate.
+  expect((await probed(page)).vib).toEqual([]);
+
+  // Nothing to set while the sound is off; kept on the phone.
+  await page.locator('button[data-a="pref"][data-k="sound"]').click();
+  await expect(vol).toHaveCount(0);
+  await expect(tone('sharp')).toHaveCount(0);
+  await page.locator('button[data-a="pref"][data-k="sound"]').click();
+  await expect(vol).toHaveValue('30');
+  // The write to the phone's storage finishes just after the screen changes.
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const name = (await indexedDB.databases())[0]?.name ?? '';
+        return new Promise((ok) => {
+          const r = indexedDB.open(name);
+          r.onsuccess = () => {
+            const g = r.result.transaction('kv').objectStore('kv').get('timers');
+            g.onsuccess = () => {
+              r.result.close();
+              ok(g.result);
+            };
+          };
+        });
+      }),
+    )
+    .toMatchObject({ sound: true, volume: 30, tone: 'sharp' });
+  await page.reload();
+  await page.locator('#nav button[data-v="set"]').click();
+  await expect(vol).toHaveValue('30');
+  await expect(tone('sharp')).toHaveAttribute('aria-checked', 'true');
+
+  await page.locator('#nav button[data-v="today"]').click();
+  await page.locator('button[data-a="pick"][data-t="Cal push"]').click();
+  await page.locator('button[data-a="hold"][data-i="0"][data-j="0"]').click();
+  await page.locator('#hold button[data-a="hgo"]').click();
+  await expect.poll(async () => (await probed(page)).waves).toEqual(['square']);
+  expect((await probed(page)).peak).toBeCloseTo(0.09);
 });

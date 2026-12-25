@@ -1,5 +1,6 @@
 import { EMPTY_COACH } from '../core/coach';
-import { READY, READY_CHOICES } from '../core/timer';
+import { READY, READY_CHOICES, TONES, VOLUME, volumeOf } from '../core/timer';
+import type { Tone } from '../core/timer';
 import type { Ctx, Draft, QuickDraft } from '../core/draft';
 import type { Coach, Session } from '../core/types';
 import type { Store } from '../data/store';
@@ -54,13 +55,19 @@ export interface TimerPrefs {
   rest: boolean;
   /** Beep, not only vibrate. */
   sound: boolean;
+  /** Volume of the beeps, 10 to 100 %. */
+  volume: number;
+  /** Which beeps. */
+  tone: Tone;
   /** Get-ready seconds before a hold. */
   ready: number;
 }
 
 export function prefs(): TimerPrefs {
-  const p = { rest: true, sound: true, ready: READY, ...svc.store.get<Partial<TimerPrefs>>('timers') };
+  const p: TimerPrefs = { rest: true, sound: true, volume: VOLUME, tone: 'classic', ready: READY, ...svc.store.get<Partial<TimerPrefs>>('timers') };
   if (!READY_CHOICES.includes(p.ready)) p.ready = READY;
+  if (!TONES.includes(p.tone)) p.tone = 'classic';
+  p.volume = volumeOf(p.volume);
   return p;
 }
 

@@ -175,8 +175,9 @@ session are still asked at the end.
   target, or a set without a time, runs a stopwatch instead: it beeps when you pass the set's
   time, and Stop records the time held. Cancel or Back closes the timer without recording
   anything.
-- **Settings → Timers**: rest timer on or off, sound on or off (the phone always vibrates), and
-  the get-ready time (3, 5, 10 or 15 s). These stay on the phone.
+- **Settings → Timers**: rest timer on or off, sound on or off (the phone always vibrates),
+  the volume of the beeps (10 to 100 %, on top of the phone's media volume), their sound (soft,
+  classic or sharp; each choice plays it), and the get-ready time (3, 5, 10 or 15 s). These stay on the phone.
 - The screen stays on while a countdown runs. With the screen off or another app in front,
   Android may hold back the beeps and the vibration; the timers are right again when the app is
   back.

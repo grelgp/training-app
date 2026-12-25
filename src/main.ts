@@ -55,15 +55,16 @@ import {
   skipReady,
   startRest,
   untickRest,
+  volumeOf,
 } from './core/timer';
-import type { Hold, HoldState } from './core/timer';
+import type { Hold, HoldState, Tone } from './core/timer';
 import type { Session } from './core/types';
 import { esc, newId } from './core/util';
 import { importRuns } from './data/importer';
 import { Store } from './data/store';
 import type { Settings } from './data/store';
 import { NEEDS_USER, SyncEngine, testConnection } from './data/sync';
-import { cue, keepAwake, primeAudio } from './ui/alerts';
+import { beep, cue, keepAwake, primeAudio } from './ui/alerts';
 import { initNav, layers, navTo } from './ui/nav';
 import type { Layer } from './ui/nav';
 import { ctx, isMain, prefs, st, svc } from './ui/state';
@@ -77,6 +78,7 @@ import {
   holdHtml,
   importInner,
   paceHtml,
+  paintVolume,
   pickChips,
   pickFoot,
   pickList,
@@ -410,17 +412,17 @@ function paintHold(now: number = Date.now()): void {
 function tickTimers(): void {
   const now = Date.now(),
     prev = lastCheck,
-    sound = prefs().sound,
+    p = prefs(),
     d = gymDraft();
   lastCheck = now;
   if (hold) {
     const k = dueCue(holdCues(hold), prev, now);
-    if (k) cue(k, sound);
+    if (k) cue(k, p);
     if (holdAt(hold, now).phase === 'done') endHold(hold.goal, holdEnd(hold));
     else paintHold(now);
   } else if (d?.rest) {
     const k = dueCue(restCues(d.rest), prev, now);
-    if (k) cue(k, sound);
+    if (k) cue(k, p);
     if (now - d.rest.end > REST_LINGER * 1000) {
       d.rest = null;
       keepDraft();
@@ -1078,7 +1080,7 @@ document.addEventListener('click', (e) => {
     case 'hgo':
       if (hold) {
         skipReady(hold, Date.now());
-        cue('go', prefs().sound);
+        cue('go', prefs());
         lastCheck = Date.now();
         paintHold();
       }
@@ -1325,12 +1327,13 @@ document.addEventListener('click', (e) => {
         p = prefs();
       if (k === 'rest' || k === 'sound') p[k] = !p[k];
       else if (k === 'ready') p.ready = Number(v);
+      else if (k === 'tone') p.tone = v as Tone;
       else break;
       svc.store.set('timers', p).catch(storageError);
       const c = $('#tmr-card');
       if (c) c.innerHTML = timersCard();
-      // A beep to hear the volume.
-      if (k === 'sound' && p.sound) cue('tick', true);
+      // Hear what was chosen.
+      if (k === 'tone' || (k === 'sound' && p.sound)) beep('end', p);
       break;
     }
   }
@@ -1341,9 +1344,22 @@ const DRAFT_FIELDS = ['date', 'min', 'notes'] as const;
 const RUN_FIELDS = ['reps', 'rm', 'km', 'mm', 'ss', 'hr'] as const;
 const isOf = <T extends string>(list: readonly T[], x: string | undefined): x is T => !!x && (list as readonly string[]).includes(x);
 
+/** The volume slider: its number follows the finger, then letting go keeps it and plays it. */
+document.addEventListener('change', (e) => {
+  const t = e.target as HTMLInputElement;
+  if (t.id !== 't-vol') return;
+  const p = { ...prefs(), volume: volumeOf(Number(t.value)) };
+  svc.store.set('timers', p).catch(storageError);
+  beep('end', p);
+});
+
 document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement,
     ds = t.dataset;
+  if (t.id === 't-vol') {
+    paintVolume(t);
+    return;
+  }
   if (t.id === 'pk-q') {
     if (st.pk) {
       st.pk.q = t.value;

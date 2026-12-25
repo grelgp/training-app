@@ -2,10 +2,12 @@
 // Phones only let a page play sound and vibrate after the user has tapped it; until then these
 // do nothing.
 
-import type { CueKind } from '../core/timer';
+import { gainOf } from '../core/timer';
+import type { CueKind, Tone } from '../core/timer';
+import type { TimerPrefs } from './state';
 
 /** [Hz, start s, length s] for each cue. */
-const TONES: Record<CueKind, [number, number, number][]> = {
+const NOTES: Record<CueKind, [number, number, number][]> = {
   tick: [[880, 0, 0.12]],
   go: [[1320, 0, 0.45]],
   switch: [
@@ -23,10 +25,15 @@ const TONES: Record<CueKind, [number, number, number][]> = {
   ],
 };
 
+/** The wave of each tone, and its pitch next to NOTES. A square wave cuts through music. */
+const WAVES: Record<Tone, [OscillatorType, number]> = { soft: ['triangle', 0.5], classic: ['sine', 1], sharp: ['square', 1] };
+
 /** Vibration patterns, ms. */
 const BUZZ: Partial<Record<CueKind, number[]>> = { switch: [250], end: [300, 120, 300], goal: [200, 100, 200] };
 
 let ac: AudioContext | null = null;
+/** The last cue's notes, which the next cue cuts short. */
+let playing: OscillatorNode[] = [];
 let idleT: ReturnType<typeof setTimeout> | undefined;
 
 function audio(): AudioContext | null {
@@ -52,24 +59,31 @@ export function primeAudio(): void {
   idleLater(c, 3000);
 }
 
-function beep(tones: [number, number, number][]): void {
+/** Play a cue's beeps, without the vibration: for the timers, and to try the sound in Settings. */
+export function beep(k: CueKind, { volume, tone }: Pick<TimerPrefs, 'volume' | 'tone'>): void {
   const c = audio();
   if (!c) return;
+  const peak = gainOf(volume),
+    [wave, pitch] = WAVES[tone];
   const play = (): void => {
     const t0 = c.currentTime + 0.03;
-    for (const [hz, at, len] of tones) {
+    for (const o of playing) o.stop();
+    playing = [];
+    for (const [hz, at, len] of NOTES[k]) {
       const o = c.createOscillator(),
         g = c.createGain(),
         a = t0 + at,
         b = a + len;
-      o.frequency.value = hz;
+      o.type = wave;
+      o.frequency.value = hz * pitch;
       g.gain.setValueAtTime(0.0001, a);
-      g.gain.exponentialRampToValueAtTime(0.5, a + 0.01);
-      g.gain.setValueAtTime(0.5, b - 0.04);
+      g.gain.exponentialRampToValueAtTime(peak, a + 0.01);
+      g.gain.setValueAtTime(peak, b - 0.04);
       g.gain.exponentialRampToValueAtTime(0.0001, b);
       o.connect(g).connect(c.destination);
       o.start(a);
       o.stop(b + 0.02);
+      playing.push(o);
     }
     idleLater(c, 3000);
   };
@@ -77,8 +91,8 @@ function beep(tones: [number, number, number][]): void {
   else c.resume().then(play, () => undefined);
 }
 
-/** Play a cue: a beep if `sound`, and a vibration for switches, ends and goals. */
-export function cue(k: CueKind, sound: boolean): void {
+/** Play a cue: beeps if the sound is on, and a vibration for switches, ends and goals. */
+export function cue(k: CueKind, p: TimerPrefs): void {
   const v = BUZZ[k];
   if (v)
     try {
@@ -86,7 +100,7 @@ export function cue(k: CueKind, sound: boolean): void {
     } catch {
       /* no vibration on this device */
     }
-  if (sound) beep(TONES[k]);
+  if (p.sound) beep(k, p);
 }
 
 let lock: WakeLockSentinel | null = null;
