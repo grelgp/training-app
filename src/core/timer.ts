@@ -281,7 +281,21 @@ export function holdCues(h: Hold): Cue[] {
   return c;
 }
 
-/** The cue to play now: the latest one since the last check, unless over 1.5 s old (the phone slept). */
+/**
+ * All the beeps to come with nothing tapped: the hold's, then those of the rest it starts when it
+ * ends by itself (when `rest`), or the running rest's.
+ */
+export function timerCues(d: GymDraft | null, h: Hold | null, rest: boolean): Cue[] {
+  if (!h) return d?.rest ? restCues(d.rest) : [];
+  const c = holdCues(h);
+  if (h.mode === 'up' || !rest || !d) return c;
+  const after = structuredClone(d);
+  after.rest = null;
+  recordHold(after, h, h.goal, holdEnd(h), true);
+  return after.rest ? [...c, ...restCues(after.rest)] : c;
+}
+
+/** The cue to vibrate for now: the latest one since the last check, unless over 1.5 s old (the phone slept). */
 export function dueCue(cues: readonly Cue[], prev: number, now: number): CueKind | null {
   let best: Cue | null = null;
   for (const c of cues) if (c[0] > prev && c[0] <= now && (!best || c[0] >= best[0])) best = c;

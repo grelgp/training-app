@@ -3,7 +3,7 @@
 // do nothing.
 
 import { gainOf } from '../core/timer';
-import type { CueKind, Tone } from '../core/timer';
+import type { Cue, CueKind, Tone } from '../core/timer';
 import type { TimerPrefs } from './state';
 
 /** [Hz, start s, length s] for each cue. */
@@ -31,13 +31,50 @@ const WAVES: Record<Tone, [OscillatorType, number]> = { soft: ['triangle', 0.5],
 /** Vibration patterns, ms. */
 const BUZZ: Partial<Record<CueKind, number[]>> = { switch: [250], end: [300, 120, 300], goal: [200, 100, 200] };
 
+/** The beeps of a cue handed to the audio clock. */
+interface Queued {
+  cue: Cue;
+  /** When it starts, on the audio clock (s). */
+  at: number;
+  notes: OscillatorNode[];
+}
+
+type Sound = Pick<TimerPrefs, 'volume' | 'tone' | 'bg'>;
+
 let ac: AudioContext | null = null;
-/** The last cue's notes, which the next cue cuts short. */
+/** The notes last played at once, which the next ones cut short. */
 let playing: OscillatorNode[] = [];
+/** The running timer's beeps still to come. */
+let queue: Queued[] = [];
+/** The volume and tone they were queued with. */
+let queuedAs = '';
+/** A timer has beeps to come: the audio must not be suspended. */
+let busy = false;
+/** When the phone was last asked to start the audio (ms). */
+let asked = 0;
 let idleT: ReturnType<typeof setTimeout> | undefined;
 
-function audio(): AudioContext | null {
+/** How far (s) a queued beep may be from the timer before it is queued again: the audio was interrupted. */
+const DRIFT = 0.2;
+
+/**
+ * iPhones silence a page in the background unless it asks for a "playback" audio session, which
+ * stops other apps' music. Others have no such setting. Best set before the context exists, so a
+ * change starts a new one.
+ */
+function claimSession(bg: boolean): void {
+  const s = navigator.audioSession,
+    type = bg ? 'playback' : 'auto';
+  if (!s || s.type === type) return;
+  dropQueue(Date.now());
+  void ac?.close().catch(() => undefined);
+  ac = null;
+  s.type = type;
+}
+
+function audio(bg: boolean): AudioContext | null {
   try {
+    claimSession(bg);
     ac ??= new AudioContext();
   } catch {
     return null;
@@ -46,53 +83,108 @@ function audio(): AudioContext | null {
 }
 
 /** An open audio context keeps the phone's audio running: suspend it once quiet. */
-function idleLater(c: AudioContext, ms: number): void {
+function idleLater(): void {
   clearTimeout(idleT);
-  idleT = setTimeout(() => void c.suspend().catch(() => undefined), ms);
+  if (!busy) idleT = setTimeout(() => void ac?.suspend().catch(() => undefined), 3000);
 }
 
-/** Call from a tap that starts a timer, so the first beep is allowed to play. */
-export function primeAudio(): void {
-  const c = audio();
-  if (!c) return;
-  if (c.state !== 'running') void c.resume().catch(() => undefined);
-  idleLater(c, 3000);
-}
-
-/** Play a cue's beeps, without the vibration: for the timers, and to try the sound in Settings. */
-export function beep(k: CueKind, { volume, tone }: Pick<TimerPrefs, 'volume' | 'tone'>): void {
-  const c = audio();
-  if (!c) return;
+/** Start a cue's notes at `t0` on the audio clock. */
+function sound(c: AudioContext, k: CueKind, t0: number, { volume, tone }: Sound): OscillatorNode[] {
   const peak = gainOf(volume),
     [wave, pitch] = WAVES[tone];
+  return NOTES[k].map(([hz, at, len]) => {
+    const o = c.createOscillator(),
+      g = c.createGain(),
+      a = t0 + at,
+      b = a + len;
+    o.type = wave;
+    o.frequency.value = hz * pitch;
+    g.gain.setValueAtTime(0.0001, a);
+    g.gain.exponentialRampToValueAtTime(peak, a + 0.01);
+    g.gain.setValueAtTime(peak, b - 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, b);
+    o.connect(g).connect(c.destination);
+    o.start(a);
+    o.stop(b + 0.02);
+    return o;
+  });
+}
+
+/** Play a cue's beeps now, without the vibration: for Start now, and to try the sound in Settings. */
+export function beep(k: CueKind, s: Sound): void {
+  const c = audio(s.bg);
+  if (!c) return;
   const play = (): void => {
-    const t0 = c.currentTime + 0.03;
     for (const o of playing) o.stop();
-    playing = [];
-    for (const [hz, at, len] of NOTES[k]) {
-      const o = c.createOscillator(),
-        g = c.createGain(),
-        a = t0 + at,
-        b = a + len;
-      o.type = wave;
-      o.frequency.value = hz * pitch;
-      g.gain.setValueAtTime(0.0001, a);
-      g.gain.exponentialRampToValueAtTime(peak, a + 0.01);
-      g.gain.setValueAtTime(peak, b - 0.04);
-      g.gain.exponentialRampToValueAtTime(0.0001, b);
-      o.connect(g).connect(c.destination);
-      o.start(a);
-      o.stop(b + 0.02);
-      playing.push(o);
-    }
-    idleLater(c, 3000);
+    playing = sound(c, k, c.currentTime + 0.03, s);
+    idleLater();
   };
   if (c.state === 'running') play();
   else c.resume().then(play, () => undefined);
 }
 
-/** Play a cue: beeps if the sound is on, and a vibration for switches, ends and goals. */
-export function cue(k: CueKind, p: TimerPrefs): void {
+/** Forget the beeps to come. One that is due rings out: the two clocks are never exactly together. */
+function dropQueue(now: number): void {
+  const t = ac?.currentTime ?? 0;
+  for (const q of queue)
+    if (q.at > t + (q.cue[0] > now ? 0 : DRIFT))
+      for (const o of q.notes) {
+        o.stop();
+        o.disconnect();
+      }
+  queue = [];
+}
+
+/**
+ * Hand all the beeps of the running timer to the audio clock ahead of time, so that they sound on
+ * time with the screen off or another app in front, when the page's own clock is slowed down or
+ * stopped. Call it with the timer's cues (none to stop) on each change and each tick: it only
+ * queues again when the cues or the sound changed, or when the audio was interrupted. The first
+ * call must come from a tap, or the phone won't start the audio.
+ */
+export function queueBeeps(cues: readonly Cue[], s: Sound, now: number = Date.now()): void {
+  const next = cues.filter((q) => q[0] > now);
+  if (!next.length) {
+    dropQueue(now);
+    if (busy) {
+      busy = false;
+      idleLater();
+    }
+    return;
+  }
+  const c = audio(s.bg);
+  if (!c) return;
+  busy = true;
+  clearTimeout(idleT);
+  if (c.state !== 'running') {
+    // Not started yet, or interrupted (a call): what was queued would come late. The next tick queues it all again.
+    dropQueue(now);
+    if (Math.abs(now - asked) >= 1000 && navigator.userActivation?.hasBeenActive !== false) {
+      asked = now;
+      void c.resume().catch(() => undefined);
+    }
+    return;
+  }
+  const t = c.currentTime,
+    at = (q: Cue): number => t + (q[0] - now) / 1000,
+    as = s.tone + s.volume,
+    left = queue.filter((q) => q.cue[0] > now);
+  if (
+    as === queuedAs &&
+    left.length === next.length &&
+    left.every((q, n) => {
+      const x = next[n] as Cue;
+      return q.cue[0] === x[0] && q.cue[1] === x[1] && Math.abs(q.at - at(x)) < DRIFT;
+    })
+  )
+    return;
+  dropQueue(now);
+  queuedAs = as;
+  queue = next.map((q) => ({ cue: q, at: at(q), notes: sound(c, q[1], at(q), s) }));
+}
+
+/** Vibrate for switches, ends and goals. Phones only do it while the app is on screen. */
+export function buzz(k: CueKind): void {
   const v = BUZZ[k];
   if (v)
     try {
@@ -100,7 +192,6 @@ export function cue(k: CueKind, p: TimerPrefs): void {
     } catch {
       /* no vibration on this device */
     }
-  if (p.sound) beep(k, p);
 }
 
 let lock: WakeLockSentinel | null = null;

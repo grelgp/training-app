@@ -443,6 +443,18 @@ export function timersCard(): string {
       tr('Beeps for the last seconds of rests and holds', 'Bips pour les dernières secondes des repos et des maintiens'),
     ) +
     (p.sound ? soundRows(p) : '') +
+    // Android needs no such choice: its beeps go on in the background, over the music.
+    (p.sound && 'audioSession' in navigator
+      ? toggle(
+          'bg',
+          p.bg,
+          tr('Sound in the background', 'Son en arrière-plan'),
+          tr(
+            'Beeps with the screen locked or in another app, but stops your music during timers',
+            'Bipe écran verrouillé ou dans une autre app, mais coupe ta musique pendant les minuteurs',
+          ),
+        )
+      : '') +
     `<div class="lbl tsep">${tr('Get ready before a hold', 'Préparation avant un maintien')}</div><div class="chips">${READY_CHOICES.map(
       (n) => `<button class="chip${p.ready === n ? ' on' : ''}" data-a="pref" data-k="ready" data-v="${n}">${n} s</button>`,
     ).join('')}</div>` +

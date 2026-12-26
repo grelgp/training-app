@@ -13,13 +13,15 @@ interface Probe {
   /** The wave of each beep, and the loudest gain asked for since the last reset. */
   waves: string[];
   peak: number;
+  /** Each beep's start, in seconds from when it was asked for, and whether it was called off since. */
+  sched: { at: number; off: boolean }[];
   /** Screen wake locks held. */
   lock: number;
 }
 
 async function probe(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const p: Probe = { vib: [], beeps: 0, waves: [], peak: 0, lock: 0 };
+    const p: Probe = { vib: [], beeps: 0, waves: [], peak: 0, sched: [], lock: 0 };
     (window as unknown as { __probe: Probe }).__probe = p;
     navigator.vibrate = ((v: number | Iterable<number>) => {
       p.vib.push(typeof v === 'number' ? [v] : [...v]);
@@ -29,11 +31,19 @@ async function probe(page: Page): Promise<void> {
     AudioContext.prototype.createOscillator = function (this: AudioContext) {
       p.beeps++;
       const o = osc.call(this),
-        start = o.start;
+        start = o.start,
+        off = o.disconnect.bind(o) as () => void;
+      let n: Probe['sched'][number] | null = null;
       o.start = (at?: number) => {
         p.waves.push(o.type);
+        n = { at: (at ?? 0) - this.currentTime, off: false };
+        p.sched.push(n);
         start.call(o, at);
       };
+      o.disconnect = (() => {
+        if (n) n.off = true;
+        off();
+      }) as AudioNode['disconnect'];
       return o;
     };
     const ramp = AudioParam.prototype.exponentialRampToValueAtTime;
@@ -99,8 +109,6 @@ test('a ticked set starts the rest timer: −, +, Skip, the end, and Today', asy
   expect(p.vib).toEqual([[300, 120, 300]]);
   // The screen may turn off again once the rest is over.
   expect(p.lock).toBe(0);
-  // 3, 2, 1 and the end.
-  await expect.poll(async () => (await probed(page)).beeps).toBeGreaterThanOrEqual(6);
   await page.clock.runFor(5_000);
   await expect(time).toHaveText('+0:05');
 
@@ -439,6 +447,59 @@ test('Settings change the volume and the type of beep, play them, and the timers
   await page.locator('button[data-a="pick"][data-t="Cal push"]').click();
   await page.locator('button[data-a="hold"][data-i="0"][data-j="0"]').click();
   await page.locator('#hold button[data-a="hgo"]').click();
-  await expect.poll(async () => (await probed(page)).waves).toEqual(['square']);
+  // Start now, then the beeps queued for the hold.
+  await expect.poll(async () => (await probed(page)).waves.length).toBeGreaterThan(0);
+  expect(new Set((await probed(page)).waves)).toEqual(new Set(['square']));
   expect((await probed(page)).peak).toBeCloseTo(0.09);
+});
+
+/** When the queued beeps that were not called off start, in seconds. */
+const toCome = async (page: Page): Promise<number[]> => (await probed(page)).sched.filter((n) => !n.off).map((n) => n.at);
+
+test('all the beeps of a timer are queued when it starts, for when the app is in the background', async ({ page }) => {
+  await probe(page);
+  await setup(page, { connect: true, clock: 'fake' });
+  await page.clock.pauseAt(NOW.getTime() + 60_000);
+  await page.locator('button[data-a="pick"][data-t="Gym A"]').click();
+
+  // 3, 2, 1 and the three notes of the end, before the page's clock has got anywhere near.
+  await page.locator('button[data-a="tick"][data-i="0"][data-j="0"]').click();
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(250);
+      return (await toCome(page)).length;
+    })
+    .toBe(6);
+  const [a = 0, ...rest] = await toCome(page);
+  expect(a).toBeGreaterThan(100);
+  expect(a).toBeLessThanOrEqual(117);
+  expect(rest.map((n) => n - a)).toEqual([1, 2, 3, 3.28, 3.56].map((n) => expect.closeTo(n, 1)));
+
+  // +15 queues them again, 15 s later; Skip calls them off.
+  await page.locator('#rest [data-a="radj"][data-v="15"]').click();
+  const later = await toCome(page);
+  expect(later).toHaveLength(6);
+  expect((later[0] ?? 0) - a).toBeGreaterThan(5);
+  await page.locator('#rest [data-a="rskip"]').click();
+  expect(await toCome(page)).toEqual([]);
+  await expect(page.locator('button[data-k="bg"]')).toHaveCount(0);
+});
+
+test('iPhone: sound in the background is a choice that claims the audio', async ({ page }) => {
+  await probe(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } });
+  });
+  await setup(page, { connect: true, clock: 'fake' });
+  const type = () => page.evaluate(() => navigator.audioSession?.type),
+    bg = page.locator('button[data-a="pref"][data-k="bg"]');
+  await page.locator('#nav button[data-v="set"]').click();
+  await expect(bg).toHaveAttribute('aria-checked', 'false');
+  await page.locator('button[data-a="pref"][data-k="tone"][data-v="soft"]').click();
+  expect(await type()).toBe('auto');
+  await bg.click();
+  await expect(bg).toHaveAttribute('aria-checked', 'true');
+  expect(await type()).toBe('playback');
+  await bg.click();
+  expect(await type()).toBe('auto');
 });

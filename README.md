@@ -178,9 +178,13 @@ session are still asked at the end.
 - **Settings → Timers**: rest timer on or off, sound on or off (the phone always vibrates),
   the volume of the beeps (10 to 100 %, on top of the phone's media volume), their sound (soft,
   classic or sharp; each choice plays it), and the get-ready time (3, 5, 10 or 15 s). These stay on the phone.
-- The screen stays on while a countdown runs. With the screen off or another app in front,
-  Android may hold back the beeps and the vibration; the timers are right again when the app is
-  back.
+- The screen stays on while a countdown runs. The beeps are queued ahead on the phone's audio
+  clock, so they go on with the screen off or another app in front; the vibration doesn't. If a
+  phone still cuts them off, let the browser that installed the app use the battery without
+  restrictions (Android Settings → Apps → Chrome → Battery).
+- iPhones only play sound in the background for an app that takes over the audio, which stops
+  other apps' music. So there it is a choice, off at first: **Settings → Timers → Sound in the
+  background**.
 
 ## Language
 

@@ -54,6 +54,7 @@ import {
   restName,
   skipReady,
   startRest,
+  timerCues,
   untickRest,
   volumeOf,
 } from './core/timer';
@@ -64,7 +65,7 @@ import { importRuns } from './data/importer';
 import { Store } from './data/store';
 import type { Settings } from './data/store';
 import { NEEDS_USER, SyncEngine, testConnection } from './data/sync';
-import { beep, cue, keepAwake, primeAudio } from './ui/alerts';
+import { beep, buzz, keepAwake, queueBeeps } from './ui/alerts';
 import { initNav, layers, navTo } from './ui/nav';
 import type { Layer } from './ui/nav';
 import { ctx, isMain, prefs, st, svc } from './ui/state';
@@ -408,21 +409,20 @@ function paintHold(now: number = Date.now()): void {
   }
 }
 
-/** Every 250 ms while a timer is on: cues, the end of a hold, a rest that is long over, painting. */
+/** Every 250 ms while a timer is on: vibrations, the end of a hold, a rest that is long over, painting. */
 function tickTimers(): void {
   const now = Date.now(),
     prev = lastCheck,
-    p = prefs(),
     d = gymDraft();
   lastCheck = now;
   if (hold) {
     const k = dueCue(holdCues(hold), prev, now);
-    if (k) cue(k, p);
+    if (k) buzz(k);
     if (holdAt(hold, now).phase === 'done') endHold(hold.goal, holdEnd(hold));
     else paintHold(now);
   } else if (d?.rest) {
     const k = dueCue(restCues(d.rest), prev, now);
-    if (k) cue(k, p);
+    if (k) buzz(k);
     if (now - d.rest.end > REST_LINGER * 1000) {
       d.rest = null;
       keepDraft();
@@ -432,9 +432,14 @@ function tickTimers(): void {
   syncTicker();
 }
 
-/** Run the clock only while a timer is on, and keep the screen on while one counts down. */
+/**
+ * After any change to a timer: run the clock only while one is on, queue its beeps, and keep the
+ * screen on while it counts down.
+ */
 function syncTicker(): void {
-  const r = gymDraft()?.rest,
+  const d = gymDraft(),
+    r = d?.rest,
+    p = prefs(),
     on = !!hold || !!r;
   if (on && !ticker) {
     lastCheck = Date.now();
@@ -443,14 +448,14 @@ function syncTicker(): void {
     clearInterval(ticker);
     ticker = undefined;
   }
+  queueBeeps(p.sound ? timerCues(d, hold, p.rest) : [], p);
   keepAwake(!!hold || (!!r && Date.now() < r.end));
 }
 
 /** After a set or a superset's round is ticked: start its rest, or clear the last one when rest timers are off. */
 function restAfter(d: GymDraft, i: number, j: number): void {
-  const p = prefs();
-  if (!p.rest) d.rest = null;
-  else if (startRest(d, i, j, d.lastTick || Date.now()) && p.sound) primeAudio();
+  if (prefs().rest) startRest(d, i, j, d.lastTick || Date.now());
+  else d.rest = null;
 }
 
 function openHold(i: number, j: number): void {
@@ -464,7 +469,6 @@ function openHold(i: number, j: number): void {
     d.rest = null;
     keepDraft();
   }
-  if (prefs().sound) primeAudio();
   hideToast();
   const el = $('#hold') as HTMLElement;
   el.innerHTML = holdHtml(hold, e);
@@ -1080,9 +1084,11 @@ document.addEventListener('click', (e) => {
     case 'hgo':
       if (hold) {
         skipReady(hold, Date.now());
-        cue('go', prefs());
+        const p = prefs();
+        if (p.sound) beep('go', p);
         lastCheck = Date.now();
         paintHold();
+        syncTicker();
       }
       break;
     case 'hstop': {
@@ -1325,7 +1331,7 @@ document.addEventListener('click', (e) => {
     case 'pref': {
       const k = b.dataset.k,
         p = prefs();
-      if (k === 'rest' || k === 'sound') p[k] = !p[k];
+      if (k === 'rest' || k === 'sound' || k === 'bg') p[k] = !p[k];
       else if (k === 'ready') p.ready = Number(v);
       else if (k === 'tone') p.tone = v as Tone;
       else break;
@@ -1333,7 +1339,7 @@ document.addEventListener('click', (e) => {
       const c = $('#tmr-card');
       if (c) c.innerHTML = timersCard();
       // Hear what was chosen.
-      if (k === 'tone' || (k === 'sound' && p.sound)) beep('end', p);
+      if (k === 'tone' || k === 'bg' || (k === 'sound' && p.sound)) beep('end', p);
       break;
     }
   }

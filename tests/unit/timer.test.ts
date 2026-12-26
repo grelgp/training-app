@@ -20,6 +20,7 @@ import {
   restName,
   skipReady,
   startRest,
+  timerCues,
   untickRest,
   volumeOf,
 } from '../../src/core/timer';
@@ -357,5 +358,55 @@ describe('volume', () => {
     expect(gainOf(volumeOf(undefined))).toBeCloseTo(0.5, 1);
     expect(gainOf(100)).toBe(1);
     expect(gainOf(10)).toBeGreaterThan(0.0001);
+  });
+});
+
+describe('timerCues', () => {
+  const at = (d: GymDraft | null, h: ReturnType<typeof newHold> | null, rest = true): [number, string][] =>
+    timerCues(d, h, rest).map(([t, k]) => [(t - T) / 1000, k]);
+  const holds = (target: string, v: string): GymDraft => {
+    const d = gymA(),
+      e = ex(target, v, '');
+    e.sets.push({ ...(e.sets[0] as DEx['sets'][number]) });
+    d.ex = [e];
+    return d;
+  };
+
+  it('is the running rest, or nothing', () => {
+    const d = gymA();
+    expect(at(null, null)).toEqual([]);
+    expect(at(d, null)).toEqual([]);
+    tick(d, 0, 0, true, T);
+    const r = startRest(d, 0, 0, T);
+    expect(r).not.toBeNull();
+    expect(timerCues(d, null, true)).toEqual(r && restCues(r));
+  });
+
+  it('is a countdown hold, then the rest it will start, which is the one it does start', () => {
+    const d = holds('3 × 10', '10'),
+      h = newHold(d.ex[0] as DEx, 0, 0, T),
+      before = structuredClone(d);
+    expect(at(d, h).slice(-5)).toEqual([
+      [15, 'end'],
+      [72, 'tick'],
+      [73, 'tick'],
+      [74, 'tick'],
+      [75, 'end'],
+    ]);
+    expect(d).toEqual(before);
+    const planned = timerCues(d, h, true).filter(([t]) => t > holdEnd(h));
+    recordHold(d, h, h.goal, holdEnd(h), true);
+    expect(timerCues(d, null, true)).toEqual(planned);
+  });
+
+  it('stops at the hold with the rest timer off, for a stopwatch and on the last set', () => {
+    const d = holds('3 × 10', '10'),
+      h = newHold(d.ex[0] as DEx, 0, 0, T);
+    expect(timerCues(d, h, false)).toEqual(holdCues(h));
+    const m = holds('max', '10'),
+      up = newHold(m.ex[0] as DEx, 0, 0, T);
+    expect(timerCues(m, up, true)).toEqual(holdCues(up));
+    tick(d, 0, 1, true, T);
+    expect(timerCues(d, h, true)).toEqual(holdCues(h));
   });
 });

@@ -59,12 +59,14 @@ export interface TimerPrefs {
   volume: number;
   /** Which beeps. */
   tone: Tone;
+  /** iPhone: keep beeping in the background, which stops other apps' music. */
+  bg: boolean;
   /** Get-ready seconds before a hold. */
   ready: number;
 }
 
 export function prefs(): TimerPrefs {
-  const p: TimerPrefs = { rest: true, sound: true, volume: VOLUME, tone: 'classic', ready: READY, ...svc.store.get<Partial<TimerPrefs>>('timers') };
+  const p: TimerPrefs = { rest: true, sound: true, volume: VOLUME, tone: 'classic', bg: false, ready: READY, ...svc.store.get<Partial<TimerPrefs>>('timers') };
   if (!READY_CHOICES.includes(p.ready)) p.ready = READY;
   if (!TONES.includes(p.tone)) p.tone = 'classic';
   p.volume = volumeOf(p.volume);
