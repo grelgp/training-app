@@ -61,7 +61,7 @@ export function importedRun(date: string, rpe: number | null = null, savedAt = '
   "rpe": ${rpe},
   "notes": "",
   "run": { "type": "Intervals", "reps": 6, "km": 0.8, "sec": 183, "hr": 168 },
-  "watch": { "name": "Intervals 6x800", "start": "17:02", "km": 9.84, "sec": 2795, "hr": 151, "work": [{ "m": 801, "sec": 182, "hr": 162 }, { "m": 798, "sec": 183, "hr": 166 }] },
+  "watch": { "name": "Intervals 6x800", "start": "17:02", "km": 9.84, "sec": 2795, "hr": 151, "hrMax": 178, "cad": 171, "up": 42, "down": 39, "work": [{ "m": 801, "sec": 182, "hr": 162, "hrMax": 170, "cad": 180, "up": 3, "net": -4 }, { "m": 798, "sec": 183, "hr": 166, "hrMax": 174, "cad": 178, "up": 6, "net": 5 }] },
   "savedAt": "${savedAt}"
 }
 `;

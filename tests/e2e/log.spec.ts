@@ -396,6 +396,11 @@ test('Import from Garmin brings the run in, then Add effort rates it', async ({ 
   await expect(page.locator('.ed-h small')).toHaveText('Modification du mer. 16 déc.');
   await expect(page.locator('#imp')).toHaveCount(0);
   await expect(page.locator('.planl').first()).toHaveText('Depuis ta montre : « Intervals 6x800 », 9,84 km en 46:35.');
+  await expect(page.locator('.wst div')).toHaveText(['151FC moy.', '178FC max', '171Pas/min', '42D+ (m)', '39D− (m)']);
+  await expect(page.locator('.laps table')).toBeHidden();
+  await page.locator('.laps summary').click();
+  await expect(page.locator('.laps th')).toHaveText(['Distance', 'Allure', 'FC', 'Max', 'Pas', 'Dén.']);
+  await expect(page.locator('.laps tbody tr').first().locator('td')).toHaveText(['801 m', '3:47', '162', '170', '180', '−4']);
   await page.locator('button[data-a="rpe"][data-v="8"]').click();
   await page.locator('button[data-a="saverun"]').click();
   await expect(page.locator('#toast')).toContainText('Modifications enregistrées');

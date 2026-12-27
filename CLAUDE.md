@@ -9,7 +9,8 @@ README.md first.
 - `src/core/`: pure logic, ported from the prototype: dates, formatting, coach.json parsing,
   workout drafts, saving, progress, `session.ts` (the exact file layout), `theme.ts` (the
   colour, from coach.json's `theme` or a setup link `?theme=purple&repo=…`) and `i18n.ts`
-  (the language: `tr(en, fr)`, `pl()` for plurals, `dec()` for the decimal comma).
+  (the language: `tr(en, fr)`, `pl()` for plurals, `dec()` for the decimal comma), `watch.ts`
+  (what the watch recorded for an imported run, checked).
 - `src/data/`: `store.ts` (IndexedDB mirrored in memory: sessions, outbox, kv),
   `github.ts` (REST client), `sync.ts` (push the outbox, then pull the tree and coach.json),
   `importer.ts` ("Import from Garmin": start the training-data repo's Import runs workflow,

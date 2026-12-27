@@ -17,6 +17,8 @@ import type { Hold } from '../core/timer';
 import { TARGET_KINDS } from '../core/types';
 import type { Kind, PlanItem, Session } from '../core/types';
 import { esc, kgS, num } from '../core/util';
+import { watchOf } from '../core/watch';
+import type { Lap } from '../core/watch';
 import { NEEDS_USER, changes } from '../data/sync';
 import type { Settings } from '../data/store';
 import { prefs, st, svc } from './state';
@@ -219,15 +221,55 @@ export function importInner(where: string, r = ''): string {
 
 const importCard = (where: 'run' | 'set'): string => `<div class="card imp" id="imp" data-imp="${where}">${importInner(where)}</div>`;
 
-/** "From your watch: “Intervals 6x800”, 9.84 km in 46:35." on an imported run being edited. */
-function watchLine(id: string): string {
-  const w = st.S.find((s) => s.id === id)?.watch as { name?: unknown; km?: unknown; sec?: unknown } | undefined;
-  if (!w || typeof w !== 'object') return '';
-  const km = typeof w.km === 'number' && w.km > 0 ? dec(w.km) + ' km' : '',
-    sec = typeof w.sec === 'number' && w.sec > 0 ? mmss(w.sec) : '';
-  const name = typeof w.name === 'string' && w.name ? tr(`“${w.name}”`, `« ${w.name} »`) : '';
-  const what = [name, km && sec ? km + tr(' in ', ' en ') + sec : km].filter(Boolean).join(', ');
-  return `<p class="planl">${tr('From your watch', 'Depuis ta montre')}${what ? tr(': ', ' : ') + esc(what) : ''}.</p>`;
+/**
+ * On an imported run being edited: "From your watch: “Intervals 6x800”, 9.84 km in 46:35.", then
+ * heart rate, cadence and climb, and the laps folded away so the effort stays close.
+ */
+function watchCard(id: string): string {
+  const w = watchOf(st.S.find((s) => s.id === id));
+  if (!w) return '';
+  const km = w.km ? dec(w.km) + ' km' : '',
+    name = w.name ? tr(`“${w.name}”`, `« ${w.name} »`) : '',
+    what = [name, km && w.sec ? km + tr(' in ', ' en ') + mmss(w.sec) : km].filter(Boolean).join(', ');
+  const stats = (
+    [
+      [w.hr, tr('Avg HR', 'FC moy.')],
+      [w.hrMax, tr('Max HR', 'FC max')],
+      [w.cad, tr('Steps/min', 'Pas/min')],
+      [w.up, tr('Climb (m)', 'D+ (m)')],
+      [w.down, tr('Descent (m)', 'D− (m)')],
+    ] as [number | undefined, string][]
+  ).filter(([v]) => v !== undefined);
+  return `<p class="planl">${tr('From your watch', 'Depuis ta montre')}${what ? tr(': ', ' : ') + esc(what) : ''}.</p>${
+    stats.length ? `<div class="wst">${stats.map(([v, l]) => `<div><b>${Math.round(v ?? 0)}</b><small>${l}</small></div>`).join('')}</div>` : ''
+  }${lapsTable(w.laps)}`;
+}
+
+/** The laps as the watch cut them; a column only when a lap has it (no climb on a treadmill). */
+function lapsTable(laps: Lap[]): string {
+  if (!laps.length) return '';
+  const whole = (v: number | undefined): string => (v === undefined ? '–' : String(Math.round(v))),
+    signed = (v: number | undefined): string => (v === undefined ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v)));
+  const cols = (
+    [
+      ['Distance', (l) => Math.round(l.m) + ' m', true],
+      [tr('Pace', 'Allure'), (l) => mmss(l.sec / (l.m / 1000)), true],
+      [tr('HR', 'FC'), (l) => whole(l.hr), laps.some((l) => l.hr !== undefined)],
+      ['Max', (l) => whole(l.hrMax), laps.some((l) => l.hrMax !== undefined)],
+      [tr('Steps', 'Pas'), (l) => whole(l.cad), laps.some((l) => l.cad !== undefined)],
+      [tr('Elev.', 'Dén.'), (l) => signed(l.net), laps.some((l) => l.net !== undefined)],
+    ] as [string, (l: Lap) => string, boolean][]
+  ).filter(([, , on]) => on);
+  const net = laps.some((l) => l.net !== undefined);
+  return `<details class="laps"><summary>${tr('Laps', 'Tours')} (${laps.length})</summary><div class="card scroll"><table><thead><tr>${cols
+    .map(([h]) => `<th>${h}</th>`)
+    .join('')}</tr></thead><tbody>${laps
+    .map((l) => `<tr>${cols.map(([, f]) => `<td>${f(l)}</td>`).join('')}</tr>`)
+    .join('')}</tbody></table></div>${
+    net
+      ? `<p class="planl">${tr('Elev.: metres between the start and the end of the lap.', 'Dén. : mètres entre le début et la fin du tour.')}</p>`
+      : ''
+  }</details>`;
 }
 
 function weekRows(wk: string, t: string): string {
@@ -717,7 +759,7 @@ export function vRun(d: RunDraft, minDefault: number): string {
     note = cNext(st.coach, 'Run|' + d.type)?.note;
   return `<header class="ed-h"><div class="wrap">${back()}<div class="t"><b>${lab('Run')}</b><small>${d.editing ? esc(editing(d.date)) : tr('Pace works out as you type', 'L’allure se calcule pendant la saisie')}</small></div></div></header>
 <div class="wrap pb">
-${d.editing ? watchLine(d.id) : hasImport() ? importCard('run') : ''}
+${d.editing ? watchCard(d.id) : hasImport() ? importCard('run') : ''}
 <div class="lbl">Type</div><div class="chips">${Object.keys(st.coach.runTypes)
     .map((r) => `<button class="chip${r === d.type ? ' on' : ''}" data-a="rtype" data-v="${esc(r)}">${esc(runName(r))}</button>`)
     .join('')}</div>

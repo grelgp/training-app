@@ -41,6 +41,10 @@ small{color:var(--mute);font-size:13px}
 a.ghost{display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none}
 .go:disabled{opacity:.6;cursor:default}
 .imp{margin-top:16px}.imp b{display:block;font-size:18px}.imp p{margin:4px 0 0}
+/* An imported run: what the watch measured, and its laps. */
+.wst{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;margin-top:12px}
+.wst div{background:var(--soft);border-radius:12px;padding:8px 10px;font:700 26px/1.1 var(--fc)}.wst small{display:block;font:500 13px var(--f);margin-top:2px}
+.laps summary{min-height:44px;display:list-item;padding:10px 0;font-weight:600;cursor:pointer}.laps td,.laps th{white-space:nowrap}
 .danger{color:var(--accent)}
 .armed{background:var(--accent);border-color:var(--accent);color:#fff}
 .coach{margin-top:16px}.coach p{margin:4px 0 0}

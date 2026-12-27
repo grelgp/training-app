@@ -18,7 +18,8 @@ its next sync.
   repo's Import runs workflow brings them in from intervals.icu. **Import from Garmin** (on the
   planned run on Today, on the run screen and in Settings) starts it, then syncs; the workflow
   can also run on a schedule of its own. Imported runs ask for the effort on Today ("Add
-  effort"). The app shows the button only when the repo has that workflow; its setup is in the
+  effort"), and their screen shows what the watch measured: heart rate, cadence, climb and the
+  laps. The app shows the button only when the repo has that workflow; its setup is in the
   `training-data` README, "Runs from your watch".
 
 ## Develop

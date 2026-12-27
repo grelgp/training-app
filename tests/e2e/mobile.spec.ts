@@ -5,7 +5,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { importedPath, importedRun } from '../support/fixtures';
+import { IMPORTED_ID, importedPath, importedRun } from '../support/fixtures';
 import { TODAY, connect, setup } from './helpers';
 
 interface Report {
@@ -191,6 +191,12 @@ for (const scheme of ['light', 'dark'] as const) {
     await check(page, '16-run-importing', scheme);
     await expect(page.locator('#toast')).toContainText('Course importée : Fractionné', { timeout: 10_000 });
     await check(page, '17-today-imported', scheme);
+    await page.locator(`.card.plan button[data-id="${IMPORTED_ID}"]`).click();
+    await page.locator('.laps summary').click();
+    await check(page, '17b-run-watch', scheme);
+    await page.locator('button[data-a="leave"]').click();
+    await page.locator('.resume button[data-a="drop"]').click();
+    await page.locator('.resume button[data-a="drop"]').click();
 
     // A revoked token: the pill and a note say what to do.
     gh.token = 'a-new-token-not-on-the-phone';
