@@ -407,6 +407,42 @@ test('Import from Garmin brings the run in, then Add effort rates it', async ({ 
   expect(consoleLines.filter((l) => l.includes(gh.token))).toEqual([]);
 });
 
+test('the planned run on Today is imported from its own card', async ({ page }) => {
+  const { gh } = await setup(page, { connect: true, importer: true });
+  gh.runSteps = 1;
+  const card = page.locator('.card.plan', { hasText: 'Footing' }),
+    imp = card.locator('button[data-a="import"]');
+  await expect(page.locator('button[data-a="import"]')).toHaveCount(1);
+  await expect(imp).toHaveText('Importer depuis Garmin');
+
+  // Typing it is still possible; the form left empty goes when the run comes in.
+  await card.locator('button[data-a="run"]').click();
+  await expect(page.locator('.chip.on')).toHaveText('Footing');
+  await page.locator('button[data-a="leave"]').click();
+  await expect(page.locator('.resume')).toHaveCount(1);
+
+  // Nothing on Garmin yet, then only an older run: the card says so and stays.
+  await imp.click();
+  await expect(imp).toBeDisabled();
+  await expect(card.locator('.smsg')).toHaveText('Import depuis Garmin… environ une minute.');
+  await expect(card.locator('.smsg')).toHaveText(/^Pas encore de nouvelle course sur Garmin/, { timeout: 10_000 });
+  await page.locator('#nav button[data-v="log"]').click();
+  await page.locator('#nav button[data-v="today"]').click();
+  await expect(card.locator('.smsg')).toHaveCount(0);
+  const older = importedRun('2026-12-15').replaceAll(IMPORTED_ID, 'i4001');
+  gh.onRunComplete = () => gh.write('sessions/2026/2026-12-15_i4001.json', older);
+  await imp.click();
+  await expect(card.locator('.smsg')).toHaveText('La course du jour n’est pas encore sur Garmin. Réessaie dans une minute.', { timeout: 10_000 });
+  await expect(page.locator('.resume')).toHaveCount(0);
+
+  // Today's run: the card turns into the run, and asks for the effort.
+  gh.onRunComplete = () => gh.write(importedPath(TODAY), importedRun(TODAY));
+  await imp.click();
+  const done = page.locator('.card.plan', { hasText: 'Fractionné · fait' });
+  await expect(done.locator('button[data-a="open"]')).toHaveText('Noter l’effort', { timeout: 10_000 });
+  await expect(page.locator('button[data-a="import"]')).toHaveCount(0);
+});
+
 test('Import from Garmin says what to fix, and shows only when the repo has the import', async ({ page }) => {
   const { gh } = await setup(page, { connect: true, importer: true });
   gh.runSteps = 1;

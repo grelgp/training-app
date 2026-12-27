@@ -15,10 +15,11 @@ its next sync.
 - **The token stays on the phone.** It is only sent to `api.github.com`, in the Authorization
   header. This repo holds only the app code: no token, no training data.
 - **Runs from the watch.** Runs recorded on a Garmin watch need no form: the `training-data`
-  repo's Import runs workflow brings them in from intervals.icu every hour, and **Import from
-  Garmin** (run screen and Settings) starts it at once, then syncs. Imported runs ask for the
-  effort on Today ("Add effort"). The app shows the button only when the repo has that
-  workflow; its setup is in the `training-data` README, "Runs from your watch".
+  repo's Import runs workflow brings them in from intervals.icu. **Import from Garmin** (on the
+  planned run on Today, on the run screen and in Settings) starts it, then syncs; the workflow
+  can also run on a schedule of its own. Imported runs ask for the effort on Today ("Add
+  effort"). The app shows the button only when the repo has that workflow; its setup is in the
+  `training-data` README, "Runs from your watch".
 
 ## Develop
 

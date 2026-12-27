@@ -167,7 +167,11 @@ function planCard(p: PlanItem, list: Session[]): string {
   if (p.t === 'Run') {
     const r = p.r ?? '',
       note = cNext(st.coach, 'Run|' + r)?.note || st.coach.runTypes[r]?.plan || '';
-    return `<div class="card plan k-run"><span class="dot"></span><div class="t"><b>${esc(runLabel(r))}</b>${note ? `<small>${esc(note)}</small>` : ''}</div><button class="go" data-a="run" data-r="${esc(r)}">${tr('Log run', 'Noter')}</button></div>`;
+    return `<div class="card plan k-run${hasImport() ? ' two' : ''}"><span class="dot"></span><div class="t"><b>${esc(runLabel(r))}</b>${note ? `<small>${esc(note)}</small>` : ''}</div>${
+      hasImport()
+        ? `<div class="pimp" data-imp="plan" data-r="${esc(r)}">${importInner('plan', r)}</div>`
+        : `<button class="go" data-a="run" data-r="${esc(r)}">${tr('Log run', 'Noter')}</button>`
+    }</div>`;
   }
   const T = st.coach.templates[p.t],
     d = st.draft,
@@ -186,24 +190,34 @@ function doneCard(s: Session): string {
 /** Is the run import set up in the repo (its workflow found at the last sync)? */
 export const hasImport = (): boolean => svc.store.get<boolean>('importer') === true;
 
-/** The "Import from Garmin" card: on the run screen (`run`) and in Settings (`set`). */
-export function importInner(where: string): string {
+/**
+ * "Import from Garmin": on the planned run on Today (`plan`, next to the button that logs a run of
+ * type `r` by hand), and as a card on the run screen (`run`) and in Settings (`set`).
+ */
+export function importInner(where: string, r = ''): string {
+  const off = st.importing ? ' disabled' : '',
+    label = st.importing ? tr('Importing…', 'Import en cours…') : tr('Import from Garmin', 'Importer depuis Garmin');
+  const status =
+    (st.importMsg ? `<p class="smsg${st.importBad ? ' bad' : ''}" role="status">${esc(st.importMsg)}</p>` : '') +
+    (st.importUrl && !st.importing
+      ? `<a class="ghost wide" href="${esc(st.importUrl)}" target="_blank" rel="noopener">${tr('Open it on GitHub', 'Ouvrir sur GitHub')}</a>`
+      : '');
+  if (where === 'plan')
+    return `<div class="row2"><button class="go" data-a="import"${off}>${label}</button><button class="ghost" data-a="run" data-r="${esc(r)}">${tr('Log run', 'Noter')}</button></div>${status}`;
   const intro =
     where === 'run'
       ? `<b>${tr('Ran with your watch?', 'Couru avec ta montre ?')}</b><p class="mute">${tr(
-          'Runs on Garmin Connect come in by themselves every hour. Just finished one? Import it now instead of typing it.',
-          'Les courses de Garmin Connect arrivent toutes seules chaque heure. Tu viens d’en finir une ? Importe-la maintenant au lieu de la saisir.',
+          'Import it from Garmin Connect instead of typing it.',
+          'Importe ta course depuis Garmin Connect au lieu de la saisir.',
         )}</p>`
       : `<p class="mute">${tr(
-          'Runs on Garmin Connect come in through intervals.icu every hour. Import now to get one you just finished. For this button the token needs Actions: Read and write.',
-          'Les courses de Garmin Connect arrivent via intervals.icu chaque heure. Importe maintenant pour récupérer celle que tu viens de finir. Pour ce bouton, le token doit avoir Actions: Read and write.',
+          'This brings in the new runs of the last 14 days from Garmin Connect, through intervals.icu. For this button the token needs Actions: Read and write.',
+          'Ce bouton récupère les nouvelles courses des 14 derniers jours sur Garmin Connect, via intervals.icu. Pour ce bouton, le token doit avoir Actions: Read and write.',
         )}</p>`;
-  return `${intro}<button class="go wide" data-a="import"${st.importing ? ' disabled' : ''}>${st.importing ? tr('Importing…', 'Import en cours…') : tr('Import from Garmin', 'Importer depuis Garmin')}</button>${
-    st.importMsg ? `<p class="smsg${st.importBad ? ' bad' : ''}" role="status">${esc(st.importMsg)}</p>` : ''
-  }${st.importUrl && !st.importing ? `<a class="ghost wide" href="${esc(st.importUrl)}" target="_blank" rel="noopener">${tr('Open it on GitHub', 'Ouvrir sur GitHub')}</a>` : ''}`;
+  return `${intro}<button class="go wide" data-a="import"${off}>${label}</button>${status}`;
 }
 
-const importCard = (where: 'run' | 'set'): string => `<div class="card imp" id="imp" data-w="${where}">${importInner(where)}</div>`;
+const importCard = (where: 'run' | 'set'): string => `<div class="card imp" id="imp" data-imp="${where}">${importInner(where)}</div>`;
 
 /** "From your watch: “Intervals 6x800”, 9.84 km in 46:35." on an imported run being edited. */
 function watchLine(id: string): string {

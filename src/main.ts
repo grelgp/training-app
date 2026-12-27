@@ -264,6 +264,8 @@ function repaint(): void {
 }
 
 function go(v: View): void {
+  // The result of an import was read where its button is: don't show it again elsewhere.
+  if (v !== st.view && !st.importing && $('[data-imp]')) clearImportMsg();
   st.view = v;
   paint();
   window.scrollTo(0, 0);
@@ -620,7 +622,7 @@ function openRun(type: string | null): void {
     const t = type || planFor(st.coach, today()).find((p) => p.r)?.r || (types.includes('Easy') ? 'Easy' : (types[0] ?? 'Easy'));
     st.draft = buildRun(ctx(), t);
     keepDraft();
-    if (!st.importing) st.importMsg = st.importUrl = '';
+    if (!st.importing) clearImportMsg();
   } else if (type && d.kind === 'run' && d.type !== type && !d.mm && !d.ss) {
     setRunType(ctx(), type, d);
     keepDraft();
@@ -795,9 +797,15 @@ function saveRun(): void {
 /** A new run form with nothing typed in: it can go when the import brings the run. */
 const untouched = (d: RunDraft): boolean => !d.editing && !d.mm && !d.ss && !d.hr && !d.notes.trim() && !d.rpe;
 
+function clearImportMsg(): void {
+  st.importMsg = st.importUrl = '';
+  st.importBad = false;
+}
+
 function paintImport(): void {
-  const el = $('#imp');
-  if (el) el.innerHTML = importInner(el.dataset.w ?? '');
+  document.querySelectorAll<HTMLElement>('[data-imp]').forEach((el) => {
+    el.innerHTML = importInner(el.dataset.imp ?? '', el.dataset.r);
+  });
 }
 
 async function startImport(): Promise<void> {
@@ -832,12 +840,17 @@ async function startImport(): Promise<void> {
     paintImport();
     return;
   }
-  st.importMsg = '';
-  const d = runDraft();
-  if (st.view === 'run' && d && untouched(d)) {
-    clearDraft();
-    leaveScreen('today');
-  } else paintImport();
+  // An older run came in, but the one planned today is still missing: its card says so.
+  st.importMsg =
+    st.view === 'today' && !r.added.some((s) => s.date === today())
+      ? tr('Today’s run is not on Garmin yet. Try again in a minute.', 'La course du jour n’est pas encore sur Garmin. Réessaie dans une minute.')
+      : '';
+  const d = runDraft(),
+    empty = !!d && untouched(d);
+  if (empty) clearDraft();
+  if (empty && st.view === 'run') leaveScreen('today');
+  else if (empty && st.view === 'today') paint();
+  else paintImport();
   toast(
     r.added.length === 1
       ? tr(title(first) + ' run imported', 'Course importée : ' + title(first))

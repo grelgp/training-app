@@ -94,6 +94,7 @@ for (const scheme of ['light', 'dark'] as const) {
     coach.next['Gym D|Calf raise on the leg press'] = { kg: 102.5, reps: 15, note: 'Slow on the way down, 2 s at the bottom.' };
     gh.write('coach.json', JSON.stringify(coach, null, 2) + '\n');
     await connect(page, gh);
+    await expect(page.locator('.card.plan button[data-a="import"]')).toBeVisible();
     await check(page, '03-today', scheme);
 
     await page.locator('#nav button[data-v="log"]').click();

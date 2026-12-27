@@ -1,7 +1,7 @@
 // "Import from Garmin": start the Import runs workflow in the training-data repo, wait for it,
 // then sync. The workflow reads new runs from intervals.icu (linked to Garmin Connect) and
-// commits them as session files; it also runs every hour on its own. Its setup is in the
-// training-data README, "Runs from your watch".
+// commits them as session files. It may also run on a schedule: that is up to the repo. Its setup
+// is in the training-data README, "Runs from your watch".
 
 import { tr } from '../core/i18n';
 import type { Session } from '../core/types';

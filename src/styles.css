@@ -30,6 +30,8 @@ small{color:var(--mute);font-size:13px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
 .plan{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .plan .t{flex:1}
+/* A planned run with its two buttons (import, log by hand) under the text. */
+.plan.two{flex-wrap:wrap}.plan.two .t{flex:1 1 0}.pimp{flex:0 0 100%}.pimp .row2{margin-top:0}.pimp .row2 .ghost{flex:0 1 auto;padding-inline:18px}
 .plan b{display:block;font-size:18px;line-height:1.2}
 .dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--c)}
 .k-gym{--c:var(--gym)}.k-cal{--c:var(--cal)}.k-run{--c:var(--run)}.k-box{--c:var(--box)}.k-oth{--c:var(--oth)}
