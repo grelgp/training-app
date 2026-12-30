@@ -229,6 +229,19 @@ export function splitBlock(d: GymDraft, i: number, apart: boolean): void {
   for (const k of blockOf(d, i, true)) (d.ex[k] as DEx).apart = apart;
 }
 
+/**
+ * Move the workout's block `from` to place `to`, both as `blocks` counts them: a superset moves
+ * whole. The running rest follows its exercise.
+ */
+export function moveBlock(d: GymDraft, from: number, to: number): void {
+  const bs = blocks(d).map((b) => b.map((k) => d.ex[k] as DEx)),
+    r = d.rest,
+    own = r ? d.ex[r.i] : undefined;
+  bs.splice(to, 0, ...bs.splice(from, 1));
+  d.ex = bs.flat();
+  if (r && own?.name === r.name) r.i = d.ex.indexOf(own);
+}
+
 interface Prev {
   s: Session;
   e: ExRec;

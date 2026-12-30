@@ -13,6 +13,7 @@ import {
   extraNames,
   guessUnit,
   mkEx,
+  moveBlock,
   paceInfo,
   removeRound,
   roundDone,
@@ -26,6 +27,7 @@ import {
 import type { Ctx, GymDraft, RunDraft } from '../../src/core/draft';
 import { normalizeCoach } from '../../src/core/coach';
 import { gymSession } from '../../src/core/save';
+import { startRest } from '../../src/core/timer';
 import { coachText, fixtureCoach, fixtureSessions } from '../support/fixtures';
 
 // These tests check the English wording; i18n.test.ts checks French, the default.
@@ -347,6 +349,58 @@ describe('supersets', () => {
     expect(done(d)).toEqual(['00', '10', '100', '00']);
     splitBlock(d, 1, false);
     expect(blocks(d)).toEqual([[0], [1, 2], [3]]);
+  });
+});
+
+describe('reordering', () => {
+  const draft = (): GymDraft => build(supersetCtx(), 'Gym D', Date.UTC(2026, 11, 16, 9), '2026-12-16');
+  const names = (d: GymDraft) => blocks(d).map((b) => b.map((k) => d.ex[k]!.name).join(' + '));
+
+  it('moves an exercise up or down, and a superset whole', () => {
+    const d = draft();
+    moveBlock(d, 2, 0);
+    expect(names(d)).toEqual(['Leg curl', 'Squat', 'Calf raise + Leg raise']);
+    moveBlock(d, 2, 1);
+    expect(names(d)).toEqual(['Leg curl', 'Calf raise + Leg raise', 'Squat']);
+    moveBlock(d, 0, 2);
+    expect(names(d)).toEqual(['Calf raise + Leg raise', 'Squat', 'Leg curl']);
+    moveBlock(d, 1, 1);
+    expect(names(d)).toEqual(['Calf raise + Leg raise', 'Squat', 'Leg curl']);
+  });
+
+  it('saves the sets in the new order, with what was typed', () => {
+    const d = draft();
+    d.ex[3]!.sets[0]!.kg = '30';
+    tick(d, 3, 0);
+    tick(d, 0, 0);
+    moveBlock(d, 2, 0);
+    expect(gymSession(d, false)!.ex).toEqual([
+      { name: 'Leg curl', unit: 'reps', sets: [{ kg: 30, reps: 12 }] },
+      { name: 'Squat', unit: 'reps', sets: [{ reps: 6 }] },
+    ]);
+  });
+
+  it('keeps the running rest on its exercise, also when another has the same name', () => {
+    const d = draft();
+    d.ex.push({ ...d.ex[0]!, sets: d.ex[0]!.sets.map((s) => ({ ...s })) });
+    const own = d.ex[4]!;
+    tick(d, 4, 0, false, 1000);
+    startRest(d, 4, 0, 1000);
+    moveBlock(d, 3, 1);
+    expect(d.ex[d.rest!.i]).toBe(own);
+    expect(d.rest!.i).toBe(1);
+  });
+
+  it('a split superset goes back together only while its exercises are neighbours', () => {
+    const d = draft();
+    splitBlock(d, 1, true);
+    moveBlock(d, 0, 1);
+    expect(blockOf(d, 0, true)).toEqual([0]);
+    moveBlock(d, 1, 2);
+    expect(blockOf(d, 0, true)).toEqual([0, 1]);
+    moveBlock(d, 1, 0);
+    splitBlock(d, 0, false);
+    expect(names(d)).toEqual(['Leg raise + Calf raise', 'Squat', 'Leg curl']);
   });
 });
 

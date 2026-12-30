@@ -134,6 +134,16 @@ td.hit{color:var(--accent);font-weight:700}
 .rate-b.ask{color:var(--accent)}
 .chips.r5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 .r5 .chip{padding:0}
+/* Reordering (src/ui/sort.ts): a title held folds every card to its names, and drags. */
+.ex-h,.ss-h{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.sorting{overflow-anchor:none;user-select:none;-webkit-user-select:none}
+.sorting #exs{padding-bottom:100vh}
+.sorting :is(.ed-h,.ed-b,.wrap>.addb){pointer-events:none}
+.sorting .ex{margin:8px 0;padding:14px;transition:transform .15s}
+.sorting .ex>:not(.ex-h),.sorting .ex-h small,.sorting .x{display:none}
+.sorting .ex h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sorting .ss .ex-h+.ex-h{margin-top:6px}
+.sorting .lift{position:relative;z-index:3;border-color:var(--accent);box-shadow:0 8px 24px rgb(0 0 0/.25);transition:none}
 .addb{display:block;width:100%;min-height:56px;margin:12px 0 0;border:1.5px dashed var(--accent);border-radius:14px;background:none;color:var(--accent);font-weight:700;font-size:17px}
 .ed-b{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--panel);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px))}
 .ed-b .wrap{display:flex;align-items:center;gap:12px}

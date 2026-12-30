@@ -160,6 +160,16 @@ session are still asked at the end.
   from a template brings its sets, target, rest and unit, even into another workout (Free
   included). Back closes the picker without adding anything.
 
+## Reorder exercises during a workout
+
+Hold an exercise's title for a moment: every exercise folds to its name. Without lifting the
+finger, drag it to its new place, then let go: they unfold, with everything typed or ticked. Near
+the top or bottom of the screen the list scrolls. A superset moves whole; split it first to move
+its exercises apart. A title let go in place changes nothing.
+
+The order is saved with the session and counts for this workout only: the next one follows the
+template in `coach.json` again.
+
 ## Timers
 
 - **Rest.** Ticking a set (or a superset's round) starts a countdown above the Finish bar, from the exercise's rest

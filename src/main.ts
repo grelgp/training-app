@@ -20,6 +20,7 @@ import {
   cycleUnit,
   draftFrom,
   mkEx,
+  moveBlock,
   removeRound,
   roundDone,
   runMinDefault,
@@ -68,6 +69,8 @@ import { NEEDS_USER, SyncEngine, testConnection } from './data/sync';
 import { beep, buzz, keepAwake, queueBeeps } from './ui/alerts';
 import { initNav, layers, navTo } from './ui/nav';
 import type { Layer } from './ui/nav';
+import { initSort, stopSort } from './ui/sort';
+import type { SortHost } from './ui/sort';
 import { ctx, isMain, prefs, st, svc } from './ui/state';
 import type { MainView, View } from './ui/state';
 import { applyTheme } from './ui/theme';
@@ -220,6 +223,7 @@ function paintChrome(): void {
 }
 
 function paint(): void {
+  stopSort();
   if ((st.view === 'edit' && !gymDraft()) || (st.view === 'run' && !runDraft())) st.view = 'today';
   const v = st.view,
     g = gymDraft(),
@@ -734,6 +738,20 @@ function addPicked(): void {
   paintExs();
   $('#ex' + first)?.scrollIntoView({ block: 'center' });
 }
+
+/** Exercises are reordered by holding a title, then dragging it (ui/sort.ts). */
+const sortHost: SortHost = {
+  list: () => (st.view === 'edit' && gymDraft() && !hold && !sheetOpen() ? $('#exs') : null),
+  // An Undo would put a removed exercise back at its old place, no longer the right one.
+  onLift: hideToast,
+  onMove(from, to) {
+    const d = gymDraft();
+    if (!d) return;
+    moveBlock(d, from, to);
+    paintExs();
+    keepDraft();
+  },
+};
 
 function finishSheet(): void {
   const d = gymDraft();
@@ -1495,6 +1513,7 @@ async function boot(): Promise<void> {
   refresh();
   paintTheme();
   initNav(onBack);
+  initSort(sortHost);
   paint();
   syncTicker();
   void navigator.storage?.persist?.().catch(() => false);

@@ -16,7 +16,9 @@ README.md first.
   `importer.ts` ("Import from Garmin": start the training-data repo's Import runs workflow,
   wait for its run, then sync).
 - `src/ui/`: `views.ts` (screens as HTML strings), `nav.ts` (Android back),
-  `state.ts`, `theme.ts` (applies the colour); `src/main.ts` wires events and actions.
+  `state.ts`, `theme.ts` (applies the colour), `sort.ts` (reordering exercises: hold a title, then
+  drag; during the drag the cards are only folded by CSS, since removing the element a finger
+  touched loses the touch); `src/main.ts` wires events and actions.
 - `tests/unit/` (Vitest), `tests/e2e/` (Playwright), `tests/support/fake-github.ts`
   (in-memory GitHub with real sha rules), `tests/fixtures/` (invented data).
 - Git-ignored and local only: `BUILD_BRIEF.md`, `PLAN.md`, `reference/current-app.html`

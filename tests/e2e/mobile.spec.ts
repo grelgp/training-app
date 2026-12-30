@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { IMPORTED_ID, importedPath, importedRun } from '../support/fixtures';
-import { TODAY, connect, setup } from './helpers';
+import { TODAY, connect, finger, middle, setup } from './helpers';
 
 interface Report {
   overflow: string[];
@@ -148,6 +148,15 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.locator('button[data-a="rate"][data-i="1"]').click();
     await expect(page.locator('#rest')).toBeVisible();
     await check(page, '10a-superset', scheme);
+    // The first title held, then dragged: every card is folded.
+    const f = await finger(page),
+      p = await middle(page.locator('#ex0 .ss-h b'));
+    await f.down(p.x, p.y);
+    await expect(page.locator('body.sorting')).toHaveCount(1);
+    await f.move(p.x, p.y + 40);
+    await check(page, '10a1-reorder', scheme, sheet);
+    await f.move(p.x, p.y);
+    await f.up();
     await page.locator('button[data-a="sssplit"][data-i="0"]').click();
     await check(page, '10a2-superset-split', scheme);
     await page.locator('button[data-a="leave"]').click();
